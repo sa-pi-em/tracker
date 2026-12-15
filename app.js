@@ -57,6 +57,7 @@
   let syllabusFilter = 'All sections';
   let wheelRotation = 0;
   let spinLocked = false;
+  let spinTimeout;
   let toastTimer;
 
   function loadState() {
@@ -107,6 +108,8 @@
   function setCloudStatus(text, mode='') {
     const label=document.getElementById('cloud-status-text');if(label)label.textContent=text;
     const trigger=document.getElementById('cloud-trigger');if(trigger)trigger.className=`cloud-trigger ${mode}`.trim();
+    document.getElementById('profile').textContent=(cloudUser?.email?.charAt(0)||'S').toUpperCase();
+    document.querySelector('#cloud-trigger use').setAttribute('href','#'+(mode==='connected'?'cloud-check':mode==='syncing'?'refresh-cw':'cloud'));
     const action=document.getElementById('cloud-trigger-action');if(action)action.textContent=cloudUser?'Account':'Connect';
   }
   function setCloudMessage(text, error=false) {
@@ -443,34 +446,42 @@
       </span>`).join('')}</span>`;
   }
 
-  // Both GATE shifts are published. The admit card determines the candidate's shift.
-  function countdownText(exam, now) {
+  function icon(name) {
+    return `<svg class="icon" aria-hidden="true"><use href="#${name}"/></svg>`;
+  }
+  function todayLabel() {
+    return prettyDate(new Date(),{weekday:'long',day:'numeric',month:'long',year:'numeric'});
+  }
+  function countdown(exam, now) {
     const next = exam.slots.find(slot=>slot.startsAt>now);
     if(!next) return now<exam.endsAt ? 'Exam in progress' : 'Exam ended';
     const left = Math.ceil((next.startsAt-now)/1000);
-    const days = Math.floor(left/86400);
-    const clock = [Math.floor(left/3600)%24, Math.floor(left/60)%60, left%60]
-      .map(part=>String(part).padStart(2,'0')).join(':');
-    return `${days}d ${clock}  ·  ${next.label}`;
+    return [Math.floor(left/86400),Math.floor(left/3600)%24,Math.floor(left/60)%60,left%60]
+      .map(part=>String(part).padStart(2,'0'));
   }
-  function examSlots(exam) {
-    return exam.slots.map(slot=>`<span><b>${slot.label}</b> ${slot.start}–${slot.end}</span>`).join('');
+  function clockMarkup(value) {
+    if(typeof value==='string')return `<strong>${value}</strong>`;
+    return value.map((n,i)=>`<span class="unit"><b>${n}</b><small>${['Days','Hours','Min','Sec'][i]}</small></span>`).join('');
   }
   function examCard(id) {
     const exam=EXAMS[id],course=window.SYLLABI[id],stats=getStats(id);
-    const date=prettyDate(dateFromKey(exam.date),{weekday:'short',month:'long',day:'numeric',year:'numeric'});
-    return `<article class="exam-card">
-      <div class="countdown-card countdown-${id}">
-        <div class="countdown-card-top"><span class="countdown-tag">${id==='ese'?'UPSC · PRELIMS':'GATE · TENTATIVE'}</span>
-          <a href="${exam.url}" target="_blank" rel="noopener" aria-label="Official ${esc(course.short)} timetable">Timetable ↗</a>
-        </div>
+    const date=prettyDate(dateFromKey(exam.date),{weekday:'short',month:'short',day:'numeric',year:'numeric'});
+    const next=exam.slots.find(slot=>slot.startsAt>Date.now());
+    return `<article class="exam-card kind-${id}">
+      <div class="exam-landscape">
+        <div class="countdown-tag">${id==='ese'?'UPSC · Prelims':'GATE · Tentative'}</div>
         <h3>${esc(course.short)}</h3>
-        <time class="countdown-date" datetime="${exam.date}">${date}</time>
-        <div class="countdown-clock" aria-live="off" data-countdown="${id}">${countdownText(exam,Date.now())}</div>
-        <div class="exam-slots">${examSlots(exam)}</div>
+      </div>
+      <div class="exam-body">
+        <div class="date-row">
+          <time datetime="${exam.date}">${icon('calendar')}${date}</time>
+          <a href="${exam.url}" target="_blank" rel="noopener" aria-label="Official ${esc(course.short)} timetable">Timetable ${icon('arrow-up-right')}</a>
+        </div>
+        <div class="countdown-clock" role="timer" data-countdown="${id}">${clockMarkup(countdown(exam,Date.now()))}</div>
+        <div class="exam-slots">${exam.slots.map(slot=>`<span data-slot="${slot.label}" class="${next===slot?'next':''}"><b>${slot.label}</b> ${slot.start}–${slot.end}</span>`).join('')}</div>
       </div>
       <button type="button" class="course-progress" data-open-course="${id}" aria-label="Open ${esc(course.short)} syllabus, ${stats.totalPct}% complete">
-        <span class="course-progress-top"><b>Syllabus · ${stats.count} topics</b><span class="course-total">${stats.totalPct}% total ↗</span></span>
+        <span class="course-progress-top"><span><b>Syllabus</b> · ${stats.count} topics</span><span class="course-total">${stats.totalPct}% total ${icon('arrow-right')}</span></span>
         ${levelBars(stats)}
       </button>
     </article>`;
@@ -478,22 +489,24 @@
   function renderOverview() {
     content.innerHTML=`
       <section class="hero-card">
-        <div class="hero-copy"><div class="hero-kicker">YOUR ENGINEERING PREP / FIELDNOTE 01</div>
-          <h1 class="hero-title">Build the signal.<br>Trust the repetition.</h1>
+        <div class="hero-copy">
+          <div class="hero-date">${icon('calendar-days')}<span id="today-label">${todayLabel()}</span></div>
+          <h1>Build the signal.<br><em>Trust the repetition.</em></h1>
           <p>Track three revision passes for GATE EC, GATE DA and UPSC ESE E&amp;T.</p>
-          <button class="btn" data-go="syllabus">Open syllabus tracker <span>↗</span></button>
+          <button class="btn btn-primary" data-go="syllabus">${icon('book-open')}Open syllabus tracker ${icon('arrow-right')}</button>
         </div>
-        <div class="hero-visual" aria-hidden="true"><div class="hero-radar"><span class="radar-cross"></span><span class="radar-h"></span><span class="radar-sweep"></span><span class="radar-point"></span><span class="radar-label one">FOCUS / 01</span><span class="radar-label two">REPEAT / 03</span></div></div>
       </section>
       <section class="countdown-section">
-        <div class="panel-heading"><div><h2>Exam countdowns</h2>
-          <p>Each clock counts down to the next listed start in IST. Check your admit card for your GATE shift.</p>
-        </div><span class="countdown-mark">2027</span></div>
+        <div class="countdown-heading">
+          <h2>Exam countdowns</h2>
+          <span title="Indian Standard Time">${icon('clock-3')} All times in IST</span>
+        </div>
         <div class="countdown-grid">${examIds.map(examCard).join('')}</div>
+        <p class="time-note">Each clock counts down to the next listed start in IST. Check your admit card for your GATE shift.</p>
       </section>
       <section class="quick-grid">
-        <button class="quick-card" data-go="wheel"><span class="quick-icon">◉</span><h3>Pick your next topic</h3><p>Spin the wheel to choose what to revise.</p></button>
-        <button class="quick-card" data-go="calendar"><span class="quick-icon">▦</span><h3>Open calendar</h3><p>See the next seven days and add exams, interviews or deadlines.</p></button>
+        <button class="quick-card" data-go="wheel"><span class="quick-icon">${icon('aperture')}</span><span><strong>Pick your next topic</strong><span>Spin the wheel to choose what to revise.</span></span>${icon('arrow-up-right')}</button>
+        <button class="quick-card" data-go="calendar"><span class="quick-icon">${icon('calendar-days')}</span><span><strong>Open calendar</strong><span>See the next seven days and add exams, interviews or deadlines.</span></span>${icon('arrow-up-right')}</button>
       </section>`;
   }
   function renderSummaryLevels(courseId, stats) {
@@ -505,44 +518,74 @@
       const key=`${courseId}:${chapter.id}:${i}`; const bits=bitsFor({key});
       return `<div class="topic-row" data-topic-row data-topic-text="${esc(topic.toLowerCase())}"><div class="topic-label"><span class="topic-code">${String(i+1).padStart(2,'0')}</span>${esc(topic)}</div><div class="topic-checks">${bits.map((checked,level)=>`<label class="level-check" title="Mark ${esc(topic)} at Level ${level+1}"><input type="checkbox" data-check data-course="${courseId}" data-chapter="${chapter.id}" data-topic="${i}" data-level="${level}" ${checked?'checked':''} aria-label="${esc(topic)} — Level ${level+1}"><span>L${level+1}</span></label>`).join('')}</div></div>`;
     }).join('');
-    return `<details class="chapter-card" data-chapter-card data-group="${esc(chapter.group)}" data-chapter="${chapter.id}" ${openFirst?'open':''}><summary class="chapter-summary"><div class="chapter-name"><span class="chapter-index">${String(idx+1).padStart(2,'0')}</span><span><h3>${esc(chapter.title)}</h3><p>${chapter.topics.length} syllabus topics · ${esc(chapter.group)}</p></span></div><div class="chapter-levels">${[0,1,2].map(level=>`<div class="chapter-level" data-chapter-progress="${courseId}:${chapter.id}:${level}"><div class="chapter-level-head"><span>L${level+1}</span><b>${chapterPct(chapter,stats,level)}%</b></div><div class="bar-track"><div class="bar-fill" style="width:${chapterPct(chapter,stats,level)}%"></div></div></div>`).join('')}</div><span class="chapter-chevron">⌄</span></summary><div class="topic-header"><span>CHECK OFF EACH TOPIC AS YOU REVISIT IT</span><span class="topic-level-heads"><span>LEVEL 1</span><span>LEVEL 2</span><span>LEVEL 3</span></span></div><div class="topic-list">${rows}</div></details>`;
+    return `<details class="chapter-card" data-chapter-card data-group="${esc(chapter.group)}" data-chapter="${chapter.id}" ${openFirst?'open':''}><summary class="chapter-summary"><div class="chapter-name"><span class="chapter-index">${String(idx+1).padStart(2,'0')}</span><span><h3>${esc(chapter.title)}</h3><p>${chapter.topics.length} syllabus topics · ${esc(chapter.group)}</p></span></div><div class="chapter-levels">${[0,1,2].map(level=>`<div class="chapter-level" data-chapter-progress="${courseId}:${chapter.id}:${level}"><div class="chapter-level-head"><span>L${level+1}</span><b>${chapterPct(chapter,stats,level)}%</b></div><div class="bar-track"><div class="bar-fill" style="width:${chapterPct(chapter,stats,level)}%"></div></div></div>`).join('')}</div><span class="chapter-chevron">${icon("chevron-down")}</span></summary><div class="topic-header"><span>CHECK OFF EACH TOPIC AS YOU REVISIT IT</span><span class="topic-level-heads"><span>LEVEL 1</span><span>LEVEL 2</span><span>LEVEL 3</span></span></div><div class="topic-list">${rows}</div></details>`;
   }
   function renderSyllabus() {
     const course=window.SYLLABI[activeCourse], stats=getStats(activeCourse);
     syllabusFilter='All sections';
-    content.innerHTML=`<section class="page-head"><div><div class="eyebrow">SYLLABUS / ${esc(course.short)}</div><h1>${esc(course.name)}</h1><p>${esc(course.subtitle)}. Every topic has three separate revision passes.</p></div><div class="head-actions"><a class="btn btn-secondary" href="${esc(course.sourceFile)}" target="_blank" rel="noopener">Official PDF ↗</a><button class="btn btn-secondary" data-export>⇩ Export backup</button><button class="btn btn-secondary" data-import>⇧ Import</button><input id="backup-file" type="file" accept="application/json,.json" hidden></div></section>
-      <p class="syllabus-source">${esc(course.sourcePages)}${activeCourse!=='ese'?' · <a href="GA_GATE2027_Syllabus.pdf" target="_blank" rel="noopener">General Aptitude PDF ↗</a>':''}</p>
-      <nav class="course-tabs" aria-label="Choose syllabus">${Object.entries(window.SYLLABI).map(([id,item])=>`<button type="button" data-open-course="${id}" aria-pressed="${id===activeCourse}">${esc(item.short)}</button>`).join('')}</nav>
+    const [paper,subject]=course.name.split(' · ');
+    content.innerHTML=`
+      <div class="syllabus-tools">
+        <nav class="course-tabs" aria-label="Choose syllabus">${Object.entries(window.SYLLABI).map(([id,item])=>`<button type="button" data-open-course="${id}" aria-pressed="${id===activeCourse}">${esc(item.short)}</button>`).join('')}</nav>
+        <div class="head-actions">
+          <button class="btn btn-secondary" data-export>${icon('download')}Export backup</button>
+          <button class="btn btn-secondary" data-import>${icon('upload')}Import</button>
+          <input id="backup-file" type="file" accept="application/json,.json" hidden>
+        </div>
+      </div>
+      <section class="page-head kind-${activeCourse}">
+        <div class="eyebrow">Syllabus tracker · ${esc(paper)}</div>
+        <h1>${esc(subject)}</h1><p>${esc(course.subtitle)}. Every topic has three separate revision passes.</p>
+        <div class="syllabus-source">
+          <a href="${esc(course.sourceFile)}" target="_blank" rel="noopener">${icon('file-text')} Official PDF ${icon('arrow-up-right')}</a>
+          ${activeCourse!=='ese'?'<a href="GA_GATE2027_Syllabus.pdf" target="_blank" rel="noopener">General Aptitude PDF '+icon('arrow-up-right')+'</a>':''}
+          <span>${esc(course.sourcePages)}</span>
+        </div>
+      </section>
       ${renderSummaryLevels(activeCourse,stats)}
-      <section class="panel"><div class="panel-heading"><div><h2>Chapter progress</h2><p>Each bar shows the percentage of topics checked at that level.</p></div><div class="head-actions"><input class="search-box" id="syllabus-search" placeholder="Search topics…" aria-label="Search topics"></div></div>
-      <div class="panel-heading" style="align-items:center;margin-top:-4px"><div class="section-switcher" id="syllabus-filters"><button class="active" data-filter="All sections">All sections</button>${course.groups.map(g=>`<button data-filter="${esc(g)}">${esc(g)}</button>`).join('')}</div><span style="font:10px var(--mono);color:#96a19d">${stats.count} topics / 3 levels</span></div>
-      <div class="chapter-list" id="chapter-list">${course.chapters.map((chapter,i)=>renderChapter(chapter,activeCourse,stats,i,i===0)).join('')}</div><div class="no-results" id="no-results" hidden>No topics match that search.</div></section>`;
+      <section class="chapters">
+        <div class="panel-heading"><div><h2>Chapter progress</h2><p>Each bar shows the percentage of topics checked at that level.</p></div>
+          <label class="search-box">${icon('search')}<input id="syllabus-search" placeholder="Search topics…" aria-label="Search topics"></label>
+        </div>
+        <div class="filters"><div class="section-switcher" id="syllabus-filters"><button class="active" data-filter="All sections">All sections</button>${course.groups.map(g=>`<button data-filter="${esc(g)}">${esc(g)}</button>`).join('')}</div><span>${stats.count} topics · 3 levels</span></div>
+        <div class="chapter-list" id="chapter-list">${course.chapters.map((chapter,i)=>renderChapter(chapter,activeCourse,stats,i,i===0)).join('')}</div>
+        <div class="no-results" id="no-results" hidden>No topics match that search.</div>
+      </section>`;
   }
   function wheelOptions() {
     return Object.entries(window.SYLLABI).map(([id,c])=>c.chapters.map(ch=>`<optgroup label="${esc(c.short)} · ${esc(ch.title)}">${ch.topics.map((t,i)=>`<option value="${esc(id+':'+ch.id+':'+i)}">${esc(t)}</option>`).join('')}</optgroup>`).join('')).join('');
   }
   function renderWheel() {
+    clearTimeout(spinTimeout);spinLocked=false;wheelRotation=0;
     const count=state.wheelTopics.length;
-    content.innerHTML=`<section class="page-head"><div><div class="eyebrow">TOPIC ROULETTE / PICK A FOCUS</div><h1>Let chance choose the chapter.</h1><p>Choose topics from any of the three syllabi or add your own, then spin to pick one.</p></div></section>
-      <section class="roulette-layout"><article class="panel wheel-panel"><div class="panel-heading" style="width:100%"><div><h2>Your topic wheel</h2><p>${count} ${count===1?'topic':'topics'} in the current pool</p></div><span class="wheel-icon">◉</span></div><div class="wheel-frame"><span class="wheel-pointer"></span><canvas class="wheel" id="wheel-canvas" width="640" height="640" aria-label="Topic roulette wheel"></canvas><div class="wheel-center">SPIN</div></div><div class="wheel-result" id="wheel-result"><small>YOUR NEXT FOCUS</small><strong>Add topics, then spin the wheel</strong></div><button class="btn btn-primary spin-button" id="spin-wheel" ${count<2?'disabled':''}>↻ Spin for a topic</button><p class="wheel-instructions">One result, one focused block. Spin again whenever you finish.</p></article>
-      <article class="panel"><div class="panel-heading"><div><h2>Build the pool</h2><p>Mix custom topics with syllabus topics.</p></div></div><div class="topic-pool"><form class="pool-input-row" id="add-topic-form"><input class="input" id="new-wheel-topic" maxlength="70" placeholder="Type a topic to add…" aria-label="Custom topic"><button class="btn btn-secondary" type="submit">＋ Add</button></form><div class="divider-label">OR PICK FROM YOUR SYLLABUS</div><div class="pool-select-row"><select class="select-control full" id="syllabus-topic-select"><option value="">Choose a topic…</option>${wheelOptions()}</select><button class="btn btn-secondary" id="add-syllabus-topic">Add topic</button></div><p class="pool-note">Your pool is saved automatically. Remove a chip with ×. Keep a few active topics in the wheel for a clearer spin.</p><div class="divider-label">IN THE WHEEL · ${count}</div><div class="pool-chip-list" id="wheel-chip-list">${wheelChips()}</div></div></article></section>`;
+    content.innerHTML=`<section class="page-head"><div><div class="eyebrow">Topic roulette · Pick a focus</div><h1>Let chance choose the chapter.</h1><p>Choose topics from any of the three syllabi or add your own, then spin to pick one.</p></div></section>
+      <section class="roulette-layout"><article class="panel wheel-panel"><div class="panel-heading" style="width:100%"><div><h2>Your topic wheel</h2><p>${count} ${count===1?'topic':'topics'} in the current pool</p></div>${icon("aperture")}</div><div class="wheel-frame"><span class="wheel-pointer"></span><canvas class="wheel" id="wheel-canvas" width="640" height="640" aria-label="Topic roulette wheel"></canvas><button class="wheel-center" type="button" aria-label="Spin the wheel" ${count<2?'disabled':''}>SPIN</button></div><div class="wheel-result" aria-live="polite" id="wheel-result"><small>YOUR NEXT FOCUS</small><strong>${count<2?'Add topics, then spin the wheel':'Spin the wheel to pick a topic'}</strong></div><button class="btn btn-primary spin-button" id="spin-wheel" ${count<2?'disabled':''}>${icon("rotate-cw")}Spin for a topic</button><p class="wheel-instructions">One result, one focused block. Spin again whenever you finish.</p></article>
+      <article class="panel"><div class="panel-heading"><div><h2>Build the pool</h2><p>Mix custom topics with syllabus topics.</p></div></div><div class="topic-pool"><form class="pool-input-row" id="add-topic-form"><input class="input" id="new-wheel-topic" maxlength="70" placeholder="Type a topic to add…" aria-label="Custom topic"><button class="btn btn-secondary" type="submit">${icon("plus")}Add</button></form><div class="divider-label">OR PICK FROM YOUR SYLLABUS</div><div class="pool-select-row"><select class="select-control full" id="syllabus-topic-select"><option value="">Choose a topic…</option>${wheelOptions()}</select><button class="btn btn-secondary" id="add-syllabus-topic">Add topic</button></div><p class="pool-note">Your pool is saved automatically. Remove a chip with ×. Keep a few active topics in the wheel for a clearer spin.</p><div class="divider-label">IN THE WHEEL · ${count}</div><div class="pool-chip-list" id="wheel-chip-list">${wheelChips()}</div></div></article></section>`;
     drawWheel();
   }
   function wheelChips() {
     if(!state.wheelTopics.length) return '<div class="empty-state" style="width:100%">Your wheel is empty. Add a topic above.</div>';
     return state.wheelTopics.map((t,i)=>`<span class="topic-chip">${esc(t)}<button type="button" data-remove-wheel="${i}" aria-label="Remove ${esc(t)}">×</button></span>`).join('');
   }
-  const wheelColors=['#315e60','#548478','#c7895a','#b6a16a','#607f95','#d2a57c','#53726e','#9a795b','#879d8e','#a56048','#657a8e','#bf9b62'];
+  const wheelColors=['#315cca','#19847c','#cb583e','#6452b5','#2e749d','#b17024','#334d96','#2b7771','#ad496a','#4c679b','#5d8447','#984736'];
   function drawWheel() {
     const canvas=document.getElementById('wheel-canvas'); if(!canvas)return;
     const ctx=canvas.getContext('2d'); const {width:w,height:h}=canvas; const cx=w/2,cy=h/2,r=w/2;
     ctx.clearRect(0,0,w,h);
     const names=state.wheelTopics.length?state.wheelTopics:['Add topics to spin']; const n=names.length; const arc=2*Math.PI/n;
+    if(n===1){
+      const wash=ctx.createLinearGradient(0,0,w,h);
+      wash.addColorStop(0,'#b0e3ff');wash.addColorStop(.5,'#4775db');wash.addColorStop(1,'#173474');
+      ctx.fillStyle=wash;ctx.beginPath();ctx.arc(cx,cy,r-4,0,Math.PI*2);ctx.fill();
+      ctx.save();ctx.beginPath();ctx.arc(cx,cy,r-20,0,Math.PI*2);ctx.strokeStyle='#ffffffa0';ctx.setLineDash([3,10]);ctx.lineWidth=6;ctx.stroke();ctx.restore();
+      ctx.fillStyle='white';ctx.textAlign='center';ctx.font='600 25px Arial';ctx.fillText(names[0],cx,cy-r*.46,r*1.52);
+      return;
+    }
     names.forEach((name,i)=>{
       const start=-Math.PI/2+i*arc, end=start+arc;
-      ctx.beginPath();ctx.moveTo(cx,cy);ctx.arc(cx,cy,r-4,start,end);ctx.closePath();ctx.fillStyle=wheelColors[i%wheelColors.length];ctx.fill();ctx.strokeStyle='#fffefa';ctx.lineWidth=3;ctx.stroke();
+      ctx.beginPath();ctx.moveTo(cx,cy);ctx.arc(cx,cy,r-4,start,end);ctx.closePath();ctx.fillStyle=wheelColors[i%wheelColors.length];ctx.fill();ctx.strokeStyle='#ffffff';ctx.lineWidth=3;ctx.stroke();
       const mid=start+arc/2;ctx.save();ctx.translate(cx+Math.cos(mid)*r*.65,cy+Math.sin(mid)*r*.65);ctx.rotate(mid);ctx.fillStyle='#fffaf0';ctx.textAlign='center';ctx.textBaseline='middle';ctx.font=`600 ${Math.max(12,Math.min(20,210/n))}px Arial`;
-      const maxLen=n>18?11:n>12?15:20;let label=String(name);if(label.length>maxLen)label=label.slice(0,maxLen-1)+'…';ctx.fillText(label,0,0);ctx.restore();
+      const maxLen=n>18?11:n>12?15:20;let label=String(name);if(label.length>maxLen)label=label.slice(0,maxLen-1)+'…';ctx.fillText(label,0,0,r*.58);ctx.restore();
     });
     ctx.beginPath();ctx.arc(cx,cy,r-4,0,2*Math.PI);ctx.strokeStyle='#fffefa';ctx.lineWidth=6;ctx.stroke();
   }
@@ -595,26 +638,30 @@
       </div>${event.url?`<a class="text-link" href="${event.url}" target="_blank" rel="noopener">Timetable ↗</a>`:
         `<button class="calendar-event-delete" type="button" data-delete-calendar-event="${esc(event.id)}" aria-label="Delete ${esc(event.title)}">Remove</button>`}
       </div>`).join(''):'<p class="calendar-events-empty">No events on this date yet.</p>';
-    content.innerHTML=`<section class="page-head"><div><div class="eyebrow">CALENDAR / EXAMS &amp; EVENTS</div>
+    content.innerHTML=`<section class="page-head"><div><div class="eyebrow">Calendar · Exams &amp; events</div>
       <h1>Your calendar</h1><p>Select a date to see exam times or add an interview, deadline or other event.</p></div></section>
       <section class="panel upcoming-panel"><div class="panel-heading"><div><h2>Coming up</h2><p>Today and the next 7 days</p></div><span class="upcoming-count">${upcoming.length} ${upcoming.length===1?'EVENT':'EVENTS'}</span></div><div class="upcoming-event-list">${upcomingMarkup}</div></section>
       <section class="calendar-layout"><article class="panel calendar-panel">
-        <div class="calendar-month-header"><button class="calendar-month-arrow" type="button" data-calendar-month="-1" aria-label="Previous month">‹</button>
+        <div class="calendar-month-header"><button class="calendar-month-arrow" type="button" data-calendar-month="-1" aria-label="Previous month">${icon("chevron-left")}</button>
           <h2>${prettyDate(new Date(year,month,1),{month:'long',year:'numeric'})}</h2>
-          <button class="calendar-month-arrow" type="button" data-calendar-month="1" aria-label="Next month">›</button></div>
+          <button class="calendar-month-arrow" type="button" data-calendar-month="1" aria-label="Next month">${icon("chevron-right")}</button></div>
         <div class="calendar-weekdays">${['Sun','Mon','Tue','Wed','Thu','Fri','Sat'].map(day=>`<span>${day}</span>`).join('')}</div>
         <div class="calendar-grid">${cells}</div>
         <div class="calendar-legend"><span><i class="calendar-legend-event"></i>Events</span><button class="text-link" type="button" data-calendar-date="${today}">Today</button></div>
       </article>
       <article class="panel calendar-events-panel"><div class="panel-heading"><div><h2>${selectedLabel}</h2></div></div>
       <div class="calendar-event-list">${selectedEventsMarkup}</div>
-      <form id="calendar-event-form" class="calendar-event-form"><div class="calendar-form-heading">ADD AN EVENT</div><label><span class="field-label">EVENT NAME</span><input class="input" name="title" maxlength="80" placeholder="e.g. ESE interview" required></label><div class="calendar-form-row"><label><span class="field-label">DATE</span><input class="input" type="date" name="date" value="${esc(calendarSelectedDate)}" required></label><label><span class="field-label">TYPE</span><select class="select-control full" name="type">${CALENDAR_EVENT_TYPES.map(type=>`<option>${type}</option>`).join('')}</select></label></div><div class="calendar-form-row"><label><span class="field-label">TIME · OPTIONAL</span><input class="input" type="time" name="time"></label><label><span class="field-label">NOTE · OPTIONAL</span><input class="input" name="note" maxlength="200" placeholder="Location, link, or detail"></label></div><button class="btn btn-primary" type="submit">＋ Add to calendar</button></form></article></section>`;
+      <form id="calendar-event-form" class="calendar-event-form"><div class="calendar-form-heading">ADD AN EVENT</div><label><span class="field-label">EVENT NAME</span><input class="input" name="title" maxlength="80" placeholder="e.g. ESE interview" required></label><div class="calendar-form-row"><label><span class="field-label">DATE</span><input class="input" type="date" name="date" value="${esc(calendarSelectedDate)}" required></label><label><span class="field-label">TYPE</span><select class="select-control full" name="type">${CALENDAR_EVENT_TYPES.map(type=>`<option>${type}</option>`).join('')}</select></label></div><div class="calendar-form-row"><label><span class="field-label">TIME · OPTIONAL</span><input class="input" type="time" name="time"></label><label><span class="field-label">NOTE · OPTIONAL</span><input class="input" name="note" maxlength="200" placeholder="Location, link, or detail"></label></div><button class="btn btn-primary" type="submit">${icon("plus")}Add to calendar</button></form></article></section>`;
   }
   function render() {
-    document.querySelectorAll('.nav-link').forEach(btn=>btn.classList.toggle('active',btn.dataset.page===activePage));
-    document.querySelectorAll('.exam-switch').forEach(btn=>btn.classList.toggle('selected',btn.dataset.course===activeCourse));
-    const names={overview:'OVERVIEW',syllabus:'SYLLABUS TRACKER',wheel:'TOPIC ROULETTE',calendar:'CALENDAR'};
-    document.getElementById('crumb-current').textContent=names[activePage];
+    document.querySelectorAll('.nav-link').forEach(btn=>{
+      const active=btn.dataset.page===activePage;
+      btn.classList.toggle('active',active);
+      if(active)btn.setAttribute('aria-current','page');
+      else btn.removeAttribute('aria-current');
+    });
+    content.dataset.page=activePage;
+    content.dataset.course=activeCourse;
     if(activePage==='overview')renderOverview();
     if(activePage==='syllabus')renderSyllabus();
     if(activePage==='wheel')renderWheel();
@@ -646,7 +693,7 @@
     });
     const empty=document.getElementById('no-results');if(empty)empty.hidden=visible>0;
   }
-  function nav(page) { activePage=page;document.getElementById('sidebar').classList.remove('open');render();window.scrollTo({top:0,behavior:'smooth'}); }
+  function nav(page) { activePage=page;render();window.scrollTo(0,0); }
   function toast(message) {
     const el=document.getElementById('toast');el.replaceChildren(document.createTextNode(message));el.classList.add('show');clearTimeout(toastTimer);toastTimer=setTimeout(()=>el.classList.remove('show'),2600);
   }
@@ -672,20 +719,37 @@
     state.wheelTopics.push(clean);saveState();renderWheel();return true;
   }
   function spinWheel() {
-    if(spinLocked||state.wheelTopics.length<2)return;
-    const winner=Math.floor(Math.random()*state.wheelTopics.length);const n=state.wheelTopics.length;const center=(winner+.5)*360/n;
+    const n=state.wheelTopics.length;
+    if(spinLocked||n<2)return;
+    const winner=Math.floor(Math.random()*n),center=(winner+.5)*360/n;
     const modulo=((360-center-(wheelRotation%360))+360)%360;
+    const topic=state.wheelTopics[winner];
     wheelRotation+=360*5+modulo;spinLocked=true;
-    const canvas=document.getElementById('wheel-canvas');const button=document.getElementById('spin-wheel');const result=document.getElementById('wheel-result');
-    button.disabled=true;button.textContent='◌ Spinning…';result.innerHTML='<small>YOUR NEXT FOCUS</small><strong>The wheel is turning…</strong>';
+    const canvas=document.getElementById('wheel-canvas'), button=document.getElementById('spin-wheel'), result=document.getElementById('wheel-result');
+    document.querySelectorAll('.topic-pool input,.topic-pool button,.topic-pool select,.wheel-center').forEach(el=>el.disabled=true);
+    button.disabled=true;button.textContent='Spinning…';result.innerHTML='<small>YOUR NEXT FOCUS</small><strong>The wheel is turning…</strong>';
     canvas.style.transform=`rotate(${wheelRotation}deg)`;
-    setTimeout(()=>{result.innerHTML=`<small>YOUR NEXT FOCUS</small><strong>${esc(state.wheelTopics[winner])}</strong>`;button.disabled=false;button.innerHTML='↻ Spin again';spinLocked=false;},4300);
+    spinTimeout=setTimeout(()=>{
+      spinLocked=false;
+      if(!canvas.isConnected)return;
+      result.innerHTML=`<small>YOUR NEXT FOCUS</small><strong>${esc(topic)}</strong>`;
+      document.querySelectorAll('.topic-pool input,.topic-pool button,.topic-pool select,.wheel-center').forEach(el=>el.disabled=false);
+      button.disabled=false;button.innerHTML=icon('rotate-cw')+'Spin again';
+    },matchMedia('(prefers-reduced-motion: reduce)').matches?50:4300);
   }
   function updateCountdownClocks() {
     const now=Date.now();
     document.querySelectorAll('[data-countdown]').forEach(clock=>{
-      const value=countdownText(EXAMS[clock.dataset.countdown],now);
-      if(clock.textContent!==value)clock.textContent=value;
+      const exam=EXAMS[clock.dataset.countdown], value=countdown(exam,now);
+      if(typeof value==='string'){
+        if(clock.textContent!==value)clock.innerHTML=clockMarkup(value);
+      }else{
+        const digits=clock.querySelectorAll('b');
+        if(digits.length!==4)clock.innerHTML=clockMarkup(value);
+        else digits.forEach((el,i)=>{if(el.textContent!==value[i])el.textContent=value[i];});
+      }
+      const next=exam.slots.find(slot=>slot.startsAt>now);
+      clock.nextElementSibling.querySelectorAll('[data-slot]').forEach(el=>el.classList.toggle('next',el.dataset.slot===next?.label));
     });
   }
   function openCourse(id) {
@@ -709,7 +773,7 @@
     const filter=e.target.closest('[data-filter]');if(filter){syllabusFilter=filter.dataset.filter;document.querySelectorAll('#syllabus-filters button').forEach(b=>b.classList.toggle('active',b===filter));applySyllabusFilters();return;}
     if(e.target.closest('[data-export]')){exportBackup();return;}
     if(e.target.closest('[data-import]')){document.getElementById('backup-file')?.click();return;}
-    if(e.target.closest('#spin-wheel')){spinWheel();return;}
+    if(e.target.closest('#spin-wheel,.wheel-center')){spinWheel();return;}
     if(e.target.closest('#add-syllabus-topic')){const value=document.getElementById('syllabus-topic-select')?.value;if(!value){toast('Choose a syllabus topic first.');return;}const [courseId,chapterId,index]=value.split(':');const label=window.SYLLABI[courseId].chapters.find(c=>c.id===chapterId).topics[Number(index)];addWheelTopic(label);return;}
     const remove=e.target.closest('[data-remove-wheel]');if(remove){state.wheelTopics.splice(Number(remove.dataset.removeWheel),1);saveState();renderWheel();return;}
   });
@@ -739,9 +803,6 @@
   });
   document.querySelector('.brand').addEventListener('click',event=>{event.preventDefault();nav('overview');});
   document.querySelectorAll('.nav-link').forEach(btn=>btn.addEventListener('click',()=>nav(btn.dataset.page)));
-  document.querySelectorAll('.exam-switch').forEach(btn=>btn.addEventListener('click',()=>openCourse(btn.dataset.course)));
-  document.getElementById('mobile-menu').addEventListener('click',()=>document.getElementById('sidebar').classList.toggle('open'));
-  document.addEventListener('click',e=>{const sidebar=document.getElementById('sidebar');if(sidebar.classList.contains('open')&&!sidebar.contains(e.target)&&!e.target.closest('#mobile-menu'))sidebar.classList.remove('open');});
   document.getElementById('cloud-trigger').addEventListener('click',openCloudModal);
   document.getElementById('cloud-close').addEventListener('click',closeCloudModal);
   document.querySelectorAll('[data-close-cloud]').forEach(el=>el.addEventListener('click',closeCloudModal));
@@ -760,8 +821,7 @@
   document.getElementById('cloud-signout').addEventListener('click',signOutCloud);
   document.addEventListener('keydown',e=>{if(e.key==='Escape')closeCloudModal();});
   document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&cloudUser)synchronizeCloud().catch(error=>{setCloudStatus('Sync needs attention','');setCloudMessage(error.message,true);});});
-  document.getElementById('today-label').textContent=prettyDate(new Date(),{weekday:'short',month:'short',day:'numeric',year:'numeric'}).toUpperCase();
-  document.getElementById('nav-topic-count').textContent=String(TOTAL_SYLLABUS_TOPICS);
+  document.getElementById('total-topics').textContent=String(TOTAL_SYLLABUS_TOPICS);
   setAuthMode('signin');
   render();
   initializeCloudSession();
@@ -771,7 +831,7 @@
     if(today!==currentDay){
       if(calendarSelectedDate===currentDay){calendarSelectedDate=today;calendarMonth=dateFromKey(today);}
       currentDay=today;
-      document.getElementById('today-label').textContent=prettyDate(new Date(),{weekday:'short',month:'short',day:'numeric',year:'numeric'}).toUpperCase();
+      const todayText=document.getElementById('today-label');if(todayText)todayText.textContent=todayLabel();
       if(activePage==='calendar')renderCalendar();
     }
   },1000);
