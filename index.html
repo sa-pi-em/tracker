@@ -4,12 +4,42 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#f5f8fc">
+  <script>
+    // Apply the saved appearance before the first paint, even on a slow connection.
+    (() => {
+      const key = 'fieldnote-theme';
+      let theme;
+      try { theme = localStorage.getItem(key); } catch {}
+      if (theme !== 'light' && theme !== 'dark') {
+        theme = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+      }
+      function applyTheme(value) {
+        const dark = value === 'dark';
+        document.documentElement.dataset.theme = value;
+        document.querySelector('meta[name="theme-color"]').content = dark ? '#0c1526' : '#f5f8fc';
+        const toggle = document.getElementById('theme-toggle');
+        if (toggle) {
+          toggle.setAttribute('aria-checked', String(dark));
+          toggle.title = dark ? 'Switch to light mode' : 'Switch to dark mode';
+        }
+      }
+      applyTheme(theme);
+      document.addEventListener('DOMContentLoaded', () => {
+        applyTheme(theme);
+        document.getElementById('theme-toggle').addEventListener('click', () => {
+          theme = theme === 'dark' ? 'light' : 'dark';
+          applyTheme(theme);
+          try { localStorage.setItem(key, theme); } catch {}
+        });
+      });
+    })();
+  </script>
   <meta name="description" content="Track your GATE EC, GATE DA and UPSC ESE E&amp;T syllabus, exam dates and calendar events.">
   <title>Signal & Syllabus — Study Control Room</title>
   <link rel="icon" href="assets/fieldnote.svg" type="image/svg+xml">
   <link rel="preload" as="font" type="font/woff2" href="assets/dm-sans-normal.woff2" crossorigin>
   <link rel="preload" as="image" href="assets/summit.webp">
-  <link rel="stylesheet" href="styles.css?v=20261215-summit">
+  <link rel="stylesheet" href="styles.css?v=20261215-dusk">
 </head>
 <body>
   <svg aria-hidden="true" width="0" height="0" style="position:absolute" xmlns="http://www.w3.org/2000/svg">
@@ -46,12 +76,18 @@
         <button class="nav-link" data-page="wheel" aria-label="Topic roulette"><svg class="icon" aria-hidden="true"><use href="#aperture"/></svg><span><span class="long-nav">Topic </span>roulette</span></button>
         <button class="nav-link" data-page="calendar"><svg class="icon" aria-hidden="true"><use href="#calendar-days"/></svg>Calendar</button>
       </nav>
-      <button class="cloud-trigger" id="cloud-trigger" type="button" aria-haspopup="dialog">
-        <span class="cloud-state"><svg class="icon" aria-hidden="true"><use href="#cloud"/></svg><span id="cloud-status-text">Local only</span></span>
-        <span class="profile-chip" id="profile" aria-hidden="true">S</span>
-        <b class="sr-only" id="cloud-trigger-action">Connect</b>
-        <svg class="icon user-menu-icon" aria-hidden="true"><use href="#chevron-down"/></svg>
-      </button>
+      <div class="toolbar">
+        <button class="theme-toggle" id="theme-toggle" type="button" role="switch" aria-label="Dark mode" aria-checked="false">
+          <svg class="icon sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.4 1.4m11.2 11.2L19 19M5 19l1.4-1.4M17.6 6.4L19 5"/></svg>
+          <svg class="icon moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20.8 13.4A9 9 0 0 1 10.6 3.2a9 9 0 1 0 10.2 10.2Z"/></svg>
+        </button>
+        <button class="cloud-trigger" id="cloud-trigger" type="button" aria-haspopup="dialog">
+          <span class="cloud-state"><svg class="icon" aria-hidden="true"><use href="#cloud"/></svg><span id="cloud-status-text">Local only</span></span>
+          <span class="profile-chip" id="profile" aria-hidden="true">S</span>
+          <b class="sr-only" id="cloud-trigger-action">Connect</b>
+          <svg class="icon user-menu-icon" aria-hidden="true"><use href="#chevron-down"/></svg>
+        </button>
+      </div>
     </div>
   </header>
   <main class="wrap" id="content"></main>
