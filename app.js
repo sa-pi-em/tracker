@@ -2,6 +2,7 @@
   'use strict';
   const STORE_KEY = 'fieldnote-engineering-prep-v1';
   const CLOUD_AUTH_KEY = 'fieldnote-supabase-session-v1';
+  const RETIRED_FIELDS = ['sessions', 'dailyRatings', 'timer', 'examDates'];
   const GATE_SCHEDULE = 'https://gate2027.iitm.ac.in/examination_schedule';
   const GATE_SHIFTS = [
     {start:'09:30', end:'12:30'},
@@ -62,6 +63,13 @@
     let saved;
     try { saved = JSON.parse(localStorage.getItem(STORE_KEY) || '{}'); }
     catch (_) { saved = {}; }
+    // A local migration is not an edit. Preserve sync flags so a stale device
+    // never wins over a newer account copy just because it needed cleanup.
+    if (saved && needsCleanup(saved)) {
+      saved=removeRetiredData(saved);
+      try { localStorage.setItem(STORE_KEY, JSON.stringify(saved)); }
+      catch (_) { document.getElementById('save-status-text').textContent='Storage is unavailable'; }
+    }
     return {
       ...cloudSnapshot(saved || {}),
       cloudUserId: typeof saved?.cloudUserId === 'string' ? saved.cloudUserId : '',
@@ -164,33 +172,40 @@
     if(response.status===401&&retry){await refreshCloudAuth();return cloudRequest(path,options,false);}
     return responseData(response);
   }
-  // Carry existing history through backups and sync without starting or recording activity.
-  function archivedHistory(source) {
-    const history = {};
-    if (Array.isArray(source.sessions) && source.sessions.length) history.sessions = source.sessions;
-    if (source.dailyRatings && typeof source.dailyRatings === 'object' && Object.keys(source.dailyRatings).length) {
-      history.dailyRatings = source.dailyRatings;
-    }
-    return history;
+  function isEmptyTopic(bits) {
+    return Array.isArray(bits) && !bits.some(Boolean);
+  }
+  function needsCleanup(source) {
+    return RETIRED_FIELDS.some(key=>Object.hasOwn(source,key)) ||
+      Object.values(source.progress||{}).some(isEmptyTopic);
+  }
+  function compactProgress(progress) {
+    if(!progress || typeof progress!=='object' || Array.isArray(progress))return {};
+    return Object.fromEntries(Object.entries(progress).filter(([,bits])=>!isEmptyTopic(bits)));
+  }
+  function removeRetiredData(source) {
+    const current={...source};
+    for(const key of RETIRED_FIELDS)delete current[key];
+    if(current.progress)current.progress=compactProgress(current.progress);
+    return current;
   }
   function cloudSnapshot(source=state) {
     return {
-      progress: source.progress && typeof source.progress === 'object' && !Array.isArray(source.progress) ? source.progress : {},
+      progress: compactProgress(source.progress),
       wheelTopics: Array.isArray(source.wheelTopics) ? source.wheelTopics.filter(topic=>typeof topic==='string') : DEFAULT_WHEEL.slice(),
-      calendarEvents: sanitizeCalendarEvents(source.calendarEvents),
-      ...archivedHistory(source)
+      calendarEvents: sanitizeCalendarEvents(source.calendarEvents)
     };
   }
   function hasStudyData(source) {
     const hasCompletedLevels=Object.values(source.progress||{}).some(bits=>Array.isArray(bits)&&bits.some(Boolean));
-    return hasCompletedLevels || !!source.calendarEvents?.length || Object.keys(archivedHistory(source)).length>0 ||
+    return hasCompletedLevels || !!source.calendarEvents?.length ||
       JSON.stringify(source.wheelTopics||DEFAULT_WHEEL)!==JSON.stringify(DEFAULT_WHEEL);
   }
   function hasLocalStudyData() { return hasStudyData(state); }
   function copyStudyData(source) { return JSON.parse(JSON.stringify(cloudSnapshot(source))); }
   function emptyStudyData() { return cloudSnapshot({}); }
-  function requestCloudDataChoice(remote, switchingAccounts=false, remoteExists=true) {
-    pendingCloudChoice={local:copyStudyData(state),remote:copyStudyData(remote),userId:cloudUser.id,switchingAccounts,remoteExists,remoteHasData:hasStudyData(remote)};
+  function requestCloudDataChoice(remote, switchingAccounts=false, remoteExists=true, cleanupVersion=null) {
+    pendingCloudChoice={local:copyStudyData(state),remote:copyStudyData(remote),userId:cloudUser.id,switchingAccounts,remoteExists,remoteHasData:hasStudyData(remote),cleanupVersion};
     confirmingCloudReplace=false;setCloudStatus('Choose data','');updateCloudModal();document.getElementById('cloud-modal').hidden=false;
     document.querySelector(pendingCloudChoice.remoteHasData?'#cloud-data-choice-panel [data-cloud-choice="merge"]':'#cloud-data-choice-panel [data-cloud-choice="account"]')?.focus();return false;
   }
@@ -203,19 +218,21 @@
     }
     const wheelTopics=[...new Map([...local.wheelTopics,...remote.wheelTopics].map(topic=>[topic.toLowerCase(),topic])).values()];
     const calendarEvents=sanitizeCalendarEvents([...local.calendarEvents,...remote.calendarEvents]);
-    const sessions = new Map();
-    for(const item of [...(local.sessions||[]), ...(remote.sessions||[])]) {
-      if(item) sessions.set(item.id || JSON.stringify(item),item);
-    }
-    const dailyRatings={...local.dailyRatings};
-    for(const [date,entry] of Object.entries(remote.dailyRatings||{})){
-      if(!dailyRatings[date] || entry?.updatedAt>=dailyRatings[date].updatedAt) dailyRatings[date]=entry;
-    }
-    return {progress,wheelTopics,calendarEvents,...archivedHistory({sessions:[...sessions.values()],dailyRatings})};
+    return {progress,wheelTopics,calendarEvents};
   }
   function applyCloudSnapshot(snapshot, userId, dirty=false) {
     state = {...cloudSnapshot(snapshot), cloudUserId:userId, cloudDirty:dirty};
-    try{localStorage.setItem(STORE_KEY,JSON.stringify(state));}catch(_){}
+    try{localStorage.setItem(STORE_KEY,JSON.stringify(state));}
+    catch(_){document.getElementById('save-status-text').textContent='Storage is unavailable';}
+  }
+  // Only update the account row that was read. A concurrent save must win.
+  async function cleanCloudCopy(userId, data, updatedAt) {
+    const filter=new URLSearchParams({user_id:'eq.'+userId,updated_at:'eq.'+updatedAt,select:'updated_at'});
+    const result=await cloudRequest('/rest/v1/study_data?'+filter,{
+      method:'PATCH', headers:{Prefer:'return=representation'},
+      body:JSON.stringify({data:removeRetiredData(data),updated_at:new Date().toISOString()})
+    });
+    return result?.length===1;
   }
   async function uploadCloudSnapshot(version=cloudSaveVersion) {
     if(!cloudUser||!cloudConfigured()||version!==cloudSaveVersion)return;
@@ -232,14 +249,15 @@
     cloudSaveVersion++;const version=cloudSaveVersion;clearTimeout(cloudSyncTimer);setCloudStatus('Saving…','syncing');
     cloudSyncTimer=setTimeout(()=>{cloudSyncChain=cloudSyncChain.then(()=>uploadCloudSnapshot(version)).catch(error=>{setCloudStatus('Local copy saved','');setCloudMessage(error.message,true);});},800);
   }
-  async function synchronizeCloud() {
+  async function synchronizeCloud(retryCleanup=true) {
     if(!cloudUser||!cloudConfigured())return true;
     if(pendingCloudChoice)return false;
     clearTimeout(cloudSyncTimer);const syncVersion=++cloudSaveVersion;
     setCloudStatus('Syncing…','syncing');
-    const path=`/rest/v1/study_data?select=data,updated_at&user_id=eq.${encodeURIComponent(cloudUser.id)}&limit=1`;
+    const userId=cloudUser.id;
+    const path=`/rest/v1/study_data?select=data,updated_at&user_id=eq.${encodeURIComponent(userId)}&limit=1`;
     const rows=await cloudRequest(path);
-    if(syncVersion!==cloudSaveVersion)return true;
+    if(syncVersion!==cloudSaveVersion || cloudUser?.id!==userId)return false;
     const switchingAccounts=!!state.cloudUserId&&state.cloudUserId!==cloudUser.id;
     cloudSyncReadyUserId=cloudUser.id;
     const remote=Array.isArray(rows)&&rows.length?rows[0].data:null;
@@ -249,18 +267,27 @@
       await uploadCloudSnapshot(cloudSaveVersion);
       render();return true;
     }
-    if(switchingAccounts&&hasLocalStudyData())return requestCloudDataChoice(remote,true,true);
+    const cleanupVersion=needsCleanup(remote)?rows[0].updated_at:null;
+    if(switchingAccounts&&hasLocalStudyData())return requestCloudDataChoice(remote,true,true,cleanupVersion);
     if(state.cloudUserId===cloudUser.id&&state.cloudDirty){
       applyCloudSnapshot(state,cloudUser.id,true);
       await uploadCloudSnapshot(cloudSaveVersion);
     }else if(hasLocalStudyData()&&state.cloudUserId!==cloudUser.id){
       if(hasStudyData(remote)){
-        return requestCloudDataChoice(remote);
+        return requestCloudDataChoice(remote,false,true,cleanupVersion);
       }
       applyCloudSnapshot(state,cloudUser.id,true);
       await uploadCloudSnapshot(cloudSaveVersion);
     }else{
-      applyCloudSnapshot(remote,cloudUser.id,false);
+      if(cleanupVersion){
+        const cleaned=await cleanCloudCopy(userId,remote,cleanupVersion);
+        if(syncVersion!==cloudSaveVersion || cloudUser?.id!==userId)return false;
+        if(!cleaned){
+          if(retryCleanup)return synchronizeCloud(false);
+          throw new Error('The account changed during sync. Sync again to load the latest copy.');
+        }
+      }
+      applyCloudSnapshot(remote,userId,false);
       setCloudStatus('Cloud synced','connected');
     }
     render();
@@ -280,6 +307,16 @@
     const pending=pendingCloudChoice;
     try{
       if(choice==='account'){
+        if(pending.cleanupVersion){
+          const cleaned=await cleanCloudCopy(pending.userId,pending.remote,pending.cleanupVersion);
+          if(pendingCloudChoice!==pending || cloudUser?.id!==pending.userId)return;
+          if(!cleaned){
+            pendingCloudChoice=null;
+            await synchronizeCloud();
+            if(!pendingCloudChoice)closeCloudModal();
+            return;
+          }
+        }
         applyCloudSnapshot(pending.remote,cloudUser.id,false);
         setCloudStatus(pending.remoteExists?'Cloud synced':'Cloud connected','connected');
         render();
@@ -355,7 +392,7 @@
     try {
       localStorage.setItem(STORE_KEY, JSON.stringify(state));
       const status = document.getElementById('save-status-text');
-      if (status) status.textContent = 'Saved on this device';
+      if (status) status.textContent = 'Saved in this browser';
     } catch (_) {
       const status = document.getElementById('save-status-text');
       if (status) status.textContent = 'Storage is unavailable';
@@ -677,7 +714,14 @@
     const remove=e.target.closest('[data-remove-wheel]');if(remove){state.wheelTopics.splice(Number(remove.dataset.removeWheel),1);saveState();renderWheel();return;}
   });
   content.addEventListener('change',e=>{
-    if(e.target.matches('[data-check]')){const c=e.target;const key=`${c.dataset.course}:${c.dataset.chapter}:${c.dataset.topic}`;const bits=bitsFor({key});bits[Number(c.dataset.level)]=c.checked;state.progress[key]=bits;saveState();refreshProgressIndicators();}
+    if(e.target.matches('[data-check]')){
+      const c=e.target,key=`${c.dataset.course}:${c.dataset.chapter}:${c.dataset.topic}`;
+      const bits=bitsFor({key});
+      bits[Number(c.dataset.level)]=c.checked;
+      if(isEmptyTopic(bits))delete state.progress[key];
+      else state.progress[key]=bits;
+      saveState();refreshProgressIndicators();
+    }
     if(e.target.id==='backup-file')importBackup(e.target.files?.[0]);
   });
   content.addEventListener('input',e=>{if(e.target.id==='syllabus-search')applySyllabusFilters();});
