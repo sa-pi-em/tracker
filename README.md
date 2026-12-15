@@ -1,22 +1,25 @@
 # Fieldnote — Study Control Room
 
-A lightweight study dashboard for GATE EC and UPSC ESE Electronics & Telecommunication (E&T).
+Open [the tracker](https://sa-pi-em.github.io/tracker/) or open `index.html` directly in a modern browser. There is no build step.
 
-## Open it
+## 2027 exam schedule
 
-Open `index.html` in a modern browser. The site has no build step or external runtime dependency.
+| Exam | Date | Times in IST |
+| --- | --- | --- |
+| [UPSC ESE E&T Prelims](https://upsc.gov.in/uploads/2026/11/TT-ESEP-2027-Engl-101126.pdf) | 31 January | Paper I 09:30–11:30 and Paper II 14:00–17:00 |
+| [GATE EC](https://gate2027.iitm.ac.in/examination_schedule) | 13 February | EC1 09:30–12:30 or EC2 14:30–17:30 |
+| [GATE DA](https://gate2027.iitm.ac.in/examination_schedule) | 14 February | DA1 09:30–12:30 or DA2 14:30–17:30 |
 
-## What it tracks
+IIT Madras marks the GATE timetable as tentative. Check your admit card for your assigned shift. The countdowns show the next published start for each exam. The calendar uses the same schedule alongside personal events and shows reminders from today through seven days ahead.
 
-- Every listed syllabus topic has separate Level 1, Level 2 and Level 3 checkmarks.
-- Progress percentages are calculated for each level across the selected exam and for each chapter.
-- The dashboard counts down to ESE Prelims and GATE 2027. ESE defaults to 31 January; GATE defaults to the exam-window opening on 6 February, and the dates can be adjusted in the dashboard.
-- Checkmarks, study sessions, the running timer and topic-wheel entries save in this browser on this device.
-- Supabase account sync and its GitHub Pages email redirect are configured. Open the [live tracker](https://sa-pi-em.github.io/tracker/) and choose **Connect** to create an account; see [`BACKEND_SETUP.md`](BACKEND_SETUP.md).
-- Use **Export backup** on the syllabus page to download a JSON backup. **Import** restores a backup in this browser.
-- Study time can be recorded with the live timer or entered manually by date, exam and duration.
-- The topic roulette starts with a small mixed pool; add custom topics or select topics from either syllabus.
+## Using the tracker
 
-The source PDFs are included beside the site: `EC_GATE2027_Syllabus.pdf` and `Notif-ESEP-2027-Engl-160926.pdf`.
+- Choose an exam to open its syllabus. Every topic has three independent checkmarks. Percentages are calculated per chapter and exam, with separate General Aptitude progress for EC and DA.
+- Topic roulette accepts topics from all three syllabi and custom entries.
+- The browser saves progress, wheel topics and calendar events locally. Choose **Connect** for optional [Supabase sync](BACKEND_SETUP.md).
+- On a syllabus page, use **Export backup** to save a JSON copy of all courses. **Import** restores a backup, including earlier versions. Prior session and rating history remains in existing copies and backups. The tracker no longer records hours or ratings.
 
-For backend setup status and the remaining publish steps, see [`BACKEND_SETUP.md`](BACKEND_SETUP.md).
+## Syllabus sources
+
+- [GATE EC](EC_GATE2027_Syllabus.pdf), [GATE DA](DA_GATE2027_Syllabus.pdf) and [General Aptitude](GA_GATE2027_Syllabus.pdf) from [IIT Madras](https://gate2027.iitm.ac.in/exam_papers_and_syllabus)
+- [UPSC Engineering Services Examination notification](Notif-ESEP-2027-Engl-160926.pdf)

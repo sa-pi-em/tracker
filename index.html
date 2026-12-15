@@ -4,9 +4,9 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#132d3a">
-  <meta name="description" content="A personal syllabus and study-hours dashboard for GATE EC and UPSC ESE E&T preparation.">
+  <meta name="description" content="Track your GATE EC, GATE DA and UPSC ESE E&amp;T syllabus, exam dates and calendar events.">
   <title>Signal & Syllabus — Study Control Room</title>
-  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="styles.css?v=20261215">
 </head>
 <body>
   <div class="app-shell">
@@ -19,19 +19,21 @@
       <nav class="primary-nav" aria-label="Main navigation">
         <button class="nav-link active" data-page="overview"><span class="nav-icon">⌂</span>Overview</button>
         <button class="nav-link" data-page="syllabus"><span class="nav-icon">▤</span>Syllabus tracker <span class="nav-count" id="nav-topic-count">—</span></button>
-        <button class="nav-link" data-page="hours"><span class="nav-icon">◷</span>Study hours</button>
         <button class="nav-link" data-page="wheel"><span class="nav-icon">◉</span>Topic roulette</button>
         <button class="nav-link" data-page="calendar"><span class="nav-icon">▦</span>Calendar</button>
       </nav>
       <div class="sidebar-caption exam-caption">YOUR EXAMS</div>
       <button class="exam-switch selected" data-course="gate">
-        <span class="exam-sigil gate-sigil">G</span><span><b>GATE EC</b><small>Electronics & Communication</small></span><span class="exam-dot"></span>
+        <span class="exam-sigil gate-sigil">EC</span><span><b>GATE EC</b><small>Electronics & Communication</small></span><span class="exam-dot"></span>
+      </button>
+      <button class="exam-switch" data-course="da">
+        <span class="exam-sigil da-sigil">DA</span><span><b>GATE DA</b><small>Data Science &amp; AI</small></span><span class="exam-dot"></span>
       </button>
       <button class="exam-switch" data-course="ese">
         <span class="exam-sigil ese-sigil">E</span><span><b>UPSC ESE E&T</b><small>Prelims · 2027</small></span><span class="exam-dot"></span>
       </button>
       <div class="sidebar-bottom">
-        <div class="sidebar-motto"><span class="motto-line"></span><p><span id="prep-motto-line">First signals.</span><br><i id="prep-motto-quote">Begin with one topic.</i></p></div>
+        <div class="sidebar-motto"><span class="motto-line"></span><p>Small signals.<br><i>Steady progress.</i></p></div>
         <div class="save-status"><span class="save-dot"></span><span id="save-status-text">Saved on this device</span></div>
       </div>
     </aside>
@@ -72,7 +74,7 @@
           <button class="btn btn-primary" id="cloud-choice-account" type="button" data-cloud-choice="account">Use account data</button>
           <button class="btn btn-primary" id="cloud-choice-replace" type="button" data-cloud-choice="replace">Replace account data with this browser</button>
         </div>
-        <p class="cloud-choice-note" id="cloud-choice-note">Merge keeps completed checkmarks from either copy, combines sessions and wheel topics, and uses the account’s exam dates. “Use account data” replaces this browser’s tracker copy.</p>
+        <p class="cloud-choice-note" id="cloud-choice-note">Merge keeps completed checkmarks, wheel topics and calendar events from both copies. “Use account data” replaces this browser’s tracker copy.</p>
         <div class="cloud-choice-backups"><button class="btn btn-secondary" type="button" data-export-browser-choice>⇩ Download browser copy</button><button class="btn btn-secondary" type="button" id="export-account-choice" data-export-account-choice hidden>⇩ Download account copy</button></div>
         <button class="cloud-choice-cancel" type="button" data-cloud-choice="cancel-switch">Cancel and keep this browser copy</button>
       </div>
@@ -85,8 +87,8 @@
       <div class="cloud-modal-foot">Database access is restricted to your signed-in account.</div>
     </section>
   </div>
-  <script src="syllabus.js"></script>
+  <script src="syllabus.js?v=20261215"></script>
   <script src="backend-config.js"></script>
-  <script src="app.js"></script>
+  <script src="app.js?v=20261215"></script>
 </body>
 </html>

@@ -14,7 +14,7 @@ The Supabase Site URL and allowed redirect are set to `https://sa-pi-em.github.i
 
 ## Existing progress
 
-On the first sign-in, local tracker data is merged with the account's cloud record: completed level checkmarks are retained, study sessions are combined by ID, custom wheel topics are combined, and saved cloud exam dates take precedence. Once synced, the account can be used on another device.
+When both copies contain data, the account dialog lets you merge, use the account copy, or replace it with the browser copy. Merging combines checked levels, wheel topics and personal events. Existing study and rating history is retained for backups. GATE DA uses the same progress field with its own course ID. The official schedule is part of the website and needs no database setup.
 
 ## Security
 
