@@ -37,9 +37,11 @@
   <meta name="description" content="Track your GATE EC, GATE DA and UPSC ESE E&amp;T syllabus, exam dates and calendar events.">
   <title>Signal & Syllabus — Study Control Room</title>
   <link rel="icon" href="assets/fieldnote.svg" type="image/svg+xml">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="apple-touch-icon" href="assets/fieldnote-192.png">
   <link rel="preload" as="font" type="font/woff2" href="assets/dm-sans-normal.woff2" crossorigin>
   <link rel="preload" as="image" href="assets/summit.webp">
-  <link rel="stylesheet" href="styles.css?v=20261215-dusk">
+  <link rel="stylesheet" href="styles.css?v=20261216-notices">
 </head>
 <body>
   <svg aria-hidden="true" width="0" height="0" style="position:absolute" xmlns="http://www.w3.org/2000/svg">
@@ -64,6 +66,10 @@
     <symbol id="cloud" viewBox="0 0 24 24"><path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9" /></symbol>
     <symbol id="file-text" viewBox="0 0 24 24"><path d="M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z" /><path d="M14 2v5a1 1 0 0 0 1 1h5" /><path d="M10 9H8" /><path d="M16 13H8" /><path d="M16 17H8" /></symbol>
     <symbol id="refresh-cw" viewBox="0 0 24 24"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8" /><path d="M21 3v5h-5" /><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16" /><path d="M8 16H3v5" /></symbol>
+  </svg>
+  <svg aria-hidden="true" width="0" height="0" style="position:absolute">
+    <symbol id="bell" viewBox="0 0 24 24"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21a3 3 0 0 0 4 0"/></symbol>
+    <symbol id="mail" viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="16" rx="3"/><path d="m3 6 9 7 9-7"/></symbol>
   </svg>
   <header class="topbar">
     <div class="wrap masthead">
@@ -91,6 +97,19 @@
     </div>
   </header>
   <main class="wrap" id="content"></main>
+  <dialog id="reminder-dialog" class="cloud-dialog" aria-labelledby="reminder-title">
+    <form method="dialog"><button class="cloud-close" aria-label="Close reminders">×</button></form>
+    <div class="eyebrow">Calendar · IST</div>
+    <h2 id="reminder-title">Event reminders</h2>
+    <p class="cloud-intro">A little encouragement the day before and on the day of each event, including GATE and UPSC ESE.</p>
+    <div id="reminder-channels"></div>
+    <p id="reminder-status" role="status"></p>
+    <details class="reminder-times"><summary>When will I hear from Fieldnote?</summary>
+      <p>Push and email go out at 9 AM the day before. On the day, events without a time get an 8 AM reminder.</p>
+      <dl><dt>Exams</dt><dd>2 hours before</dd><dt>Interviews</dt><dd>1 hour before</dd><dt>Mock tests</dt><dd>30 minutes before</dd><dt>Deadlines</dt><dd>3 hours before</dd><dt>Personal and other</dt><dd>1 hour before</dd></dl>
+      <p>All times are in IST. Early reminders start at midnight at the earliest. GATE uses the first listed shift. Check your admit card for your own reporting time.</p>
+    </details>
+  </dialog>
   <footer class="wrap app-footer">
     <span class="motto">Small signals. <i>Steady progress.</i></span>
     <span class="edition">Engineering prep 2027 · <span id="total-topics"></span> topics</span>
@@ -137,6 +156,7 @@
   </div>
   <script src="syllabus.js?v=20261215"></script>
   <script src="backend-config.js"></script>
-  <script src="app.js?v=20261215-summit"></script>
+  <script src="supabase/functions/fieldnote-reminders/rules.js?v=20261216"></script>
+  <script src="app.js?v=20261216-notices"></script>
 </body>
 </html>

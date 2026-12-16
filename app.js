@@ -3,26 +3,7 @@
   const STORE_KEY = 'fieldnote-engineering-prep-v1';
   const CLOUD_AUTH_KEY = 'fieldnote-supabase-session-v1';
   const RETIRED_FIELDS = ['sessions', 'dailyRatings', 'timer', 'examDates'];
-  const GATE_SCHEDULE = 'https://gate2027.iitm.ac.in/examination_schedule';
-  const GATE_SHIFTS = [
-    {start:'09:30', end:'12:30'},
-    {start:'14:30', end:'17:30'}
-  ];
-  const EXAMS = {
-    ese: {
-      date:'2027-01-31', label:'UPSC ESE Prelims',
-      url:'https://upsc.gov.in/uploads/2026/11/TT-ESEP-2027-Engl-101126.pdf',
-      slots:[{label:'Paper I', start:'09:30', end:'11:30'}, {label:'Paper II', start:'14:00', end:'17:00'}]
-    },
-    gate: {
-      date:'2027-02-13', label:'GATE EC', url:GATE_SCHEDULE,
-      slots:GATE_SHIFTS.map((shift,i)=>({...shift, label:'EC'+(i+1)}))
-    },
-    da: {
-      date:'2027-02-14', label:'GATE DA', url:GATE_SCHEDULE,
-      slots:GATE_SHIFTS.map((shift,i)=>({...shift, label:'DA'+(i+1)}))
-    }
-  };
+  const { EXAMS, types: CALENDAR_EVENT_TYPES, dayKey, officialEvents, reminders } = window.FieldnoteCalendar;
   const examIds = Object.keys(EXAMS);
   for (const exam of Object.values(EXAMS)) {
     const at = time => Date.parse(exam.date+'T'+time+':00+05:30');
@@ -33,7 +14,6 @@
     'Kirchhoff’s laws', 'Fourier transforms', 'MOSFET circuits', 'Control-system stability',
     'Digital modulation', 'Maxwell equations', 'Engineering aptitude', 'Past-paper revision'
   ];
-  const CALENDAR_EVENT_TYPES = ['Exam','Interview','Mock test','Deadline','Personal','Other'];
   const content = document.getElementById('content');
   let state = loadState();
   const TOTAL_SYLLABUS_TOPICS = Object.values(window.SYLLABI).reduce((sum,course)=>sum+course.chapters.reduce((count,chapter)=>count+chapter.topics.length,0),0);
@@ -51,8 +31,8 @@
   let authMode = 'signin';
   let activePage = 'overview';
   let activeCourse = 'gate';
-  let calendarMonth = new Date();
-  let calendarSelectedDate = localKey(new Date());
+  let calendarSelectedDate = dayKey();
+  let calendarMonth = dateFromKey(calendarSelectedDate);
   let currentDay = calendarSelectedDate;
   let syllabusFilter = 'All sections';
   let wheelRotation = 0;
@@ -145,7 +125,14 @@
     updateCloudModal();document.getElementById('cloud-modal').hidden=false;
     const focus=document.querySelector('#cloud-data-choice-panel:not([hidden]) [data-cloud-choice]:not([hidden]), #cloud-replace-confirm-panel:not([hidden]) [data-cloud-choice]:not([hidden]), #cloud-auth-panel:not([hidden]) input[name="email"]')||document.getElementById('cloud-close');focus.focus();
   }
-  function closeCloudModal() { document.getElementById('cloud-modal').hidden=true; }
+  function closeCloudModal() {
+    const modal = document.getElementById('cloud-modal');
+    modal.hidden = true;
+    if (modal.hasAttribute('data-return-to-reminders')) {
+      modal.removeAttribute('data-return-to-reminders');
+      if (reminderUser()) openReminders();
+    }
+  }
   async function responseData(response) {
     const text=await response.text();let data=null;
     if(text){try{data=JSON.parse(text);}catch(_){data={message:text};}}
@@ -338,6 +325,7 @@
     try{
       await validAccessToken();
       cloudUser=await cloudRequest('/auth/v1/user');
+      await checkPushOwner(cloudUser?.id);
       if(!cloudUser?.id)throw new Error('Could not restore your account session.');
       setCloudStatus('Cloud connected','connected');
       await synchronizeCloud();
@@ -367,6 +355,7 @@
         setAuthMode('signin');setCloudMessage('Account created. Check your email to confirm, then sign in here.');return;
       }
       const user=data.user;
+      await checkPushOwner(user.id);
       cloudAuth={...data,expiresAt:Date.now()+Number(data.expires_in||3600)*1000};cloudUser=user;storeCloudAuth();
       form.reset();
       updateCloudModal();setCloudStatus('Cloud connected','connected');setCloudMessage('Signed in. Syncing your study data…');
@@ -375,6 +364,7 @@
     finally{submit.disabled=false;submit.textContent=authMode==='signup'?'Create account':'Sign in';}
   }
   async function signOutCloud() {
+    await detachDevice();
     try{if(cloudAuth?.access_token&&cloudConfigured())await cloudRequest('/auth/v1/logout',{method:'POST'});}catch(_){}
     cloudAuth=null;cloudUser=null;cloudSyncReadyUserId='';pendingCloudChoice=null;confirmingCloudReplace=false;storeCloudAuth();setCloudStatus(cloudConfigured()?'Connect to sync':'Local only','');
     if(state.cloudUserId){state.cloudDirty=true;try{localStorage.setItem(STORE_KEY,JSON.stringify(state));}catch(_){}}
@@ -450,7 +440,7 @@
     return `<svg class="icon" aria-hidden="true"><use href="#${name}"/></svg>`;
   }
   function todayLabel() {
-    return prettyDate(new Date(),{weekday:'long',day:'numeric',month:'long',year:'numeric'});
+    return prettyDate(dateFromKey(dayKey()),{weekday:'long',day:'numeric',month:'long',year:'numeric'});
   }
   function countdown(exam, now) {
     const next = exam.slots.find(slot=>slot.startsAt>now);
@@ -488,6 +478,7 @@
   }
   function renderOverview() {
     content.innerHTML=`
+      <div id="overview-reminders" aria-live="polite">${overviewNotices()}</div>
       <section class="hero-card">
         <div class="hero-copy">
           <div class="hero-date">${icon('calendar-days')}<span id="today-label">${todayLabel()}</span></div>
@@ -589,21 +580,217 @@
     });
     ctx.beginPath();ctx.arc(cx,cy,r-4,0,2*Math.PI);ctx.strokeStyle='#fffefa';ctx.lineWidth=6;ctx.stroke();
   }
-  function calendarItems() {
-    const exams=examIds.map(id=>{
-      const exam=EXAMS[id];
-      const times=exam.slots.map(slot=>`${slot.label} ${slot.start}–${slot.end}`).join(' · ');
-      return {
-        date:exam.date, title:exam.label, type:id==='ese'?'UPSC':'GATE · Tentative',
-        time:'', note:times+' IST', url:exam.url, order:exam.slots[0].start
-      };
+  const reminderDialog = document.getElementById('reminder-dialog');
+  const reminderChannels = document.getElementById('reminder-channels');
+  const reminderStatus = document.getElementById('reminder-status');
+  const inAppKey = 'fieldnote-in-app';
+  const pushOwnerKey = 'fieldnote-push-owner';
+  const pushSupported = window.isSecureContext && 'serviceWorker' in navigator &&
+    'Notification' in window && 'PushManager' in window;
+  let inAppEnabled = true, prefs = null, busy = false;
+  try { inAppEnabled = localStorage.getItem(inAppKey) !== 'off'; } catch {}
+
+  function openCalendarDay(date) {
+    calendarSelectedDate = date;
+    calendarMonth = dateFromKey(date);
+    nav('calendar');
+  }
+  function calendarLink() {
+    const match = location.hash.match(/^#calendar(?:\/(\d{4}-\d{2}-\d{2}|reminders))?$/);
+    if (!match) return false;
+    openCalendarDay(isValidDateKey(match[1]) ? match[1] : dayKey());
+    if (match[1] === 'reminders') openReminders();
+    if (location.protocol === 'https:' || location.protocol === 'http:') {
+      history.replaceState(history.state,'',location.pathname+location.search);
+    }
+    return true;
+  }
+  function overviewNotices() {
+    if (!inAppEnabled) return '';
+    return reminders(state.calendarEvents).sort((a,b)=>a.date.localeCompare(b.date)||a.until-b.until).map(item => `
+      <button class="notice" data-notice-day="${item.date}" data-until="${item.until}">
+        <span class="notice-icon">${icon('bell')}</span>
+        <span><strong>${item.when} · ${esc(item.title)}${item.timing ? ' · ' + item.timing : ''}</strong>
+          <small>${esc(item.body)}</small></span>${icon('chevron-right')}
+      </button>`).join('');
+  }
+  function eventMessage(event, notices) {
+    const item = notices.find(n => n.eventId === event.id && n.official === !!event.url);
+    return item ? `<span class="encouragement" data-until="${item.until}">${esc(item.body)}</span>` : '';
+  }
+  function refreshNotices() {
+    const home = document.getElementById('overview-reminders');
+    if (home) home.innerHTML = overviewNotices();
+    if (activePage !== 'calendar') return;
+    const notices = inAppEnabled ? reminders(state.calendarEvents) : [];
+    const today = dayKey(), lastDay = dateOrdinal(today) + 7;
+    const items = calendarItems().filter(e => e.date >= today && dateOrdinal(e.date) <= lastDay);
+    document.querySelectorAll('.upcoming-event-main').forEach((el,i) => {
+      el.querySelector('.encouragement')?.remove();
+      if (items[i]) el.insertAdjacentHTML('beforeend',eventMessage(items[i],notices));
     });
-    return [...state.calendarEvents,...exams].sort((a,b)=>a.date.localeCompare(b.date) ||
+  }
+  function reminderUser() {
+    return !pendingCloudChoice && cloudAutoSyncReady() && cloudUser?.id === state.cloudUserId ? cloudUser.id : '';
+  }
+  function renderChannels() {
+    const userId = reminderUser(), signedIn = !!userId, ready = signedIn && prefs?.userId === userId;
+    function channel(id, glyph, label, description, on, disabled) {
+      return `<button type="button" class="channel" data-channel="${id}" role="switch" aria-checked="${!!on}" aria-label="${label}" ${disabled ? 'disabled' : ''}>
+        ${icon(glyph)}<span><strong>${label}</strong><small>${esc(description)}</small></span><span class="slider"></span></button>`;
+    }
+    const pushNote = !pushSupported ? 'Use a supported browser. On iPhone, add Fieldnote to your Home Screen and open it there.'
+      : Notification.permission === 'denied' ? 'Notifications are blocked in site settings.'
+      : 'On this device, even with the tracker closed. Titles may appear on your lock screen.';
+    const emailNote = ready && !prefs.mailReady ? 'Email delivery is unavailable.' :
+      signedIn ? 'To ' + cloudUser.email + ' via Brevo. Event notes stay private.' : 'To your verified account address.';
+    reminderChannels.innerHTML =
+      channel('app','layout-grid','In the tracker','On Overview and Calendar in this browser.',inAppEnabled,false) +
+      channel('push','bell','Push notifications',pushNote,ready && prefs.push,!ready || !pushSupported || busy) +
+      channel('email','mail','Email',emailNote,ready && prefs.email,!ready || busy || (!prefs.mailReady && !prefs.email)) +
+      (signedIn ? '' : '<button class="btn btn-primary" data-connect>Sign in for push and email</button>');
+  }
+  async function requestReminders(userId, body) {
+    if (!userId || userId !== cloudUser?.id) throw Error('Account changed. Reopen reminders.');
+    const result = await cloudRequest('/functions/v1/fieldnote-reminders', {
+      method:'POST', body:JSON.stringify(body), signal:AbortSignal.timeout(12000)
+    });
+    if (userId !== cloudUser?.id || result?.userId !== userId) throw Error('Account changed. Reopen reminders.');
+    return result;
+  }
+  async function subscription() {
+    if (!pushSupported) return null;
+    const reg = await navigator.serviceWorker.getRegistration('./');
+    return reg?.scope === new URL('./',location.href).href ? reg.pushManager.getSubscription() : null;
+  }
+  async function forgetPush(sub) {
+    if (sub) await sub.unsubscribe();
+    localStorage.removeItem(pushOwnerKey);
+    const reg = await navigator.serviceWorker?.getRegistration('./');
+    if (reg?.scope === new URL('./',location.href).href) {
+      (await reg.getNotifications()).filter(n=>n.tag.startsWith('fieldnote-')).forEach(n=>n.close());
+    }
+  }
+  async function detachDevice() {
+    if (!pushSupported) return;
+    try {
+      const sub = await subscription();
+      if (sub && cloudUser) {
+        await requestReminders(cloudUser.id,{action:'unsubscribe',endpoint:sub.endpoint}).catch(()=>{});
+      }
+      await forgetPush(sub);
+    } catch { toast('Check this browser’s notification permission before sharing the device.'); }
+    prefs = null;
+  }
+  async function openReminders() {
+    if (!reminderDialog.open) reminderDialog.showModal();
+    if (busy) return;
+    const userId = reminderUser();
+    prefs = null;
+    reminderStatus.textContent = userId ? 'Checking settings…' : '';
+    renderChannels();
+    if (!userId) return;
+    try {
+      const sub = await subscription().catch(()=>null);
+      prefs = await requestReminders(userId,{action:'status',endpoint:sub?.endpoint || ''});
+      reminderStatus.textContent = state.cloudDirty ? 'Push and email use your last synced calendar.' : '';
+    } catch { reminderStatus.textContent = 'Couldn’t load online reminders. Check your connection and reopen this panel.'; }
+    renderChannels();
+  }
+  async function enablePush(userId, publicKey) {
+    const permission = await Notification.requestPermission();
+    if (permission !== 'granted') throw Error('Allow notifications in your browser’s site settings to enable push.');
+    await navigator.serviceWorker.register('./sw.js',{scope:'./'});
+    const reg = await navigator.serviceWorker.ready;
+    const old = await reg.pushManager.getSubscription();
+    if (old) await forgetPush(old);
+    const bytes = Uint8Array.from(atob(publicKey.replace(/-/g,'+').replace(/_/g,'/')), c => c.charCodeAt(0));
+    const sub = await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:bytes});
+    try {
+      localStorage.setItem(pushOwnerKey,userId);
+      return await requestReminders(userId,{action:'subscribe',subscription:sub.toJSON()});
+    } catch (error) { await forgetPush(sub); throw error; }
+  }
+  reminderChannels.addEventListener('click',async event => {
+    if (event.target.closest('[data-connect]')) {
+      reminderDialog.close();
+      document.getElementById('cloud-modal').setAttribute('data-return-to-reminders','');
+      openCloudModal();
+      return;
+    }
+    const id = event.target.closest('[data-channel]')?.dataset.channel;
+    if (id === 'app') {
+      inAppEnabled = !inAppEnabled;
+      try { localStorage.setItem(inAppKey,inAppEnabled ? 'on' : 'off'); }
+      catch { reminderStatus.textContent = 'This setting will last until you close the page.'; }
+      refreshNotices();
+      renderChannels();
+      reminderChannels.querySelector('[data-channel=app]').focus();
+      return;
+    }
+    const userId = reminderUser();
+    if (!id || !userId || userId !== prefs?.userId || busy) return;
+    busy = true;
+    const enable = !prefs[id];
+    reminderStatus.textContent = 'Saving…';
+    renderChannels();
+    try {
+      if (id === 'email') {
+        await requestReminders(userId,{action:'email',enabled:enable});
+      } else if (enable) {
+        await enablePush(userId,prefs.publicKey);
+      } else {
+        const sub = await subscription();
+        if (sub) await requestReminders(userId,{action:'unsubscribe',endpoint:sub.endpoint});
+        await forgetPush(sub);
+      }
+      if (prefs?.userId === userId) prefs[id] = enable;
+      reminderStatus.textContent = (id === 'email' ? 'Email reminders' : 'Push notifications') + (enable ? ' turned on.' : ' turned off.');
+    } catch (error) {
+      reminderStatus.textContent = error.message.startsWith('Allow notifications') ? error.message :
+        id === 'push' ? 'Couldn’t update push. Check this browser’s push support and site permission, then try again.' :
+        'Couldn’t update email reminders. Check your connection and try again.';
+    } finally {
+      busy = false;
+      renderChannels();
+      reminderChannels.querySelector('[data-channel="'+id+'"]')?.focus();
+    }
+  });
+
+  // A new account never inherits the previous account’s device subscription.
+  async function checkPushOwner(userId) {
+    try {
+      const owner = localStorage.getItem(pushOwnerKey);
+      if (owner && owner !== userId) await forgetPush(await subscription());
+    } catch {}
+  }
+  window.addEventListener('storage',event=>{
+    if (event.key === CLOUD_AUTH_KEY) {
+      const id = loadCloudAuth()?.user?.id || '';
+      if (id !== (cloudUser?.id || '')) {
+        reminderDialog.close();
+        prefs = null;
+        checkPushOwner(id);
+      }
+    }
+  });
+  function expireNotices() {
+    if (document.hidden || !inAppEnabled) return;
+    const now = Date.now();
+    content.querySelectorAll('[data-until]').forEach(el=>{
+      if (Number(el.dataset.until) <= now) el.remove();
+    });
+  }
+  setInterval(expireNotices,60000);
+  document.addEventListener('visibilitychange',expireNotices);
+
+  function calendarItems() {
+    return [...state.calendarEvents,...officialEvents()].sort((a,b)=>a.date.localeCompare(b.date) ||
       (a.order||a.time||'99:99').localeCompare(b.order||b.time||'99:99') || a.title.localeCompare(b.title));
   }
   function renderCalendar() {
     const year=calendarMonth.getFullYear(),month=calendarMonth.getMonth(),firstDay=new Date(year,month,1).getDay();
-    const daysInMonth=new Date(year,month+1,0).getDate(),cellCount=Math.ceil((firstDay+daysInMonth)/7)*7,today=localKey(new Date());
+    const daysInMonth=new Date(year,month+1,0).getDate(),cellCount=Math.ceil((firstDay+daysInMonth)/7)*7,today=dayKey();
     const items=calendarItems(), eventsByDate=new Map();
     for(const event of items){
       if(!eventsByDate.has(event.date))eventsByDate.set(event.date,[]);
@@ -625,11 +812,12 @@
     const selectedEvents=eventsByDate.get(calendarSelectedDate)||[];
     const selectedLabel=prettyDate(dateFromKey(calendarSelectedDate),{weekday:'long',month:'long',day:'numeric',year:'numeric'});
     const todayOrdinal=dateOrdinal(today);
+    const notices = inAppEnabled ? reminders(state.calendarEvents) : [];
     const upcoming=items.filter(event=>{const days=dateOrdinal(event.date)-todayOrdinal;return days>=0&&days<=7;});
     const upcomingMarkup=upcoming.length?upcoming.map(event=>{
       const days=dateOrdinal(event.date)-todayOrdinal,when=days===0?'Today':days===1?'Tomorrow':`In ${days} days`;
       return `<button class="upcoming-event" type="button" data-calendar-date="${event.date}"><span class="upcoming-event-date">${when}</span>
-        <span class="upcoming-event-main"><strong>${esc(event.title)}</strong><small>${esc(event.type)}${event.time?` · ${esc(event.time)}`:''}</small></span>
+        <span class="upcoming-event-main"><strong>${esc(event.title)}</strong><small>${esc(event.type)}${event.time?` · ${esc(event.time)} IST`:''}</small>${eventMessage(event,notices)}</span>
         <span class="upcoming-event-day">${prettyDate(dateFromKey(event.date),{month:'short',day:'numeric'})} ›</span></button>`;
     }).join(''):'<p class="upcoming-empty">No events in the next seven days.</p>';
     const selectedEventsMarkup=selectedEvents.length?selectedEvents.map(event=>`
@@ -639,7 +827,8 @@
         `<button class="calendar-event-delete" type="button" data-delete-calendar-event="${esc(event.id)}" aria-label="Delete ${esc(event.title)}">Remove</button>`}
       </div>`).join(''):'<p class="calendar-events-empty">No events on this date yet.</p>';
     content.innerHTML=`<section class="page-head"><div><div class="eyebrow">Calendar · Exams &amp; events</div>
-      <h1>Your calendar</h1><p>Select a date to see exam times or add an interview, deadline or other event.</p></div></section>
+      <h1>Your calendar</h1><p>Select a date to see exam times or add an interview, deadline or other event.</p>
+      <button class="btn btn-secondary reminder-launch" data-reminders aria-haspopup="dialog">${icon('bell')}Reminders</button></div></section>
       <section class="panel upcoming-panel"><div class="panel-heading"><div><h2>Coming up</h2><p>Today and the next 7 days</p></div><span class="upcoming-count">${upcoming.length} ${upcoming.length===1?'EVENT':'EVENTS'}</span></div><div class="upcoming-event-list">${upcomingMarkup}</div></section>
       <section class="calendar-layout"><article class="panel calendar-panel">
         <div class="calendar-month-header"><button class="calendar-month-arrow" type="button" data-calendar-month="-1" aria-label="Previous month">${icon("chevron-left")}</button>
@@ -758,13 +947,16 @@
   }
 
   content.addEventListener('click',e=>{
+    if(e.target.closest('[data-reminders]')){openReminders();return;}
+    const notice=e.target.closest('[data-notice-day]');
+    if(notice){openCalendarDay(notice.dataset.noticeDay);return;}
     const courseButton=e.target.closest('[data-open-course]');
     if(courseButton){openCourse(courseButton.dataset.openCourse);return;}
     const navBtn=e.target.closest('[data-go]');if(navBtn){nav(navBtn.dataset.go);return;}
     const monthButton=e.target.closest('[data-calendar-month]');
     if(monthButton){
       calendarMonth=new Date(calendarMonth.getFullYear(),calendarMonth.getMonth()+Number(monthButton.dataset.calendarMonth),1);
-      const today=new Date();
+      const today=dateFromKey(dayKey());
       calendarSelectedDate=localKey(calendarMonth.getMonth()===today.getMonth()&&calendarMonth.getFullYear()===today.getFullYear()?today:calendarMonth);
       renderCalendar();return;
     }
@@ -823,16 +1015,18 @@
   document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&cloudUser)synchronizeCloud().catch(error=>{setCloudStatus('Sync needs attention','');setCloudMessage(error.message,true);});});
   document.getElementById('total-topics').textContent=String(TOTAL_SYLLABUS_TOPICS);
   setAuthMode('signin');
-  render();
-  initializeCloudSession();
+  if(!calendarLink()) render();
+  window.addEventListener('hashchange',calendarLink);
+  initializeCloudSession().then(()=>{if(reminderDialog.open)openReminders();});
   setInterval(()=>{
     if(activePage==='overview')updateCountdownClocks();
-    const today=localKey(new Date());
+    const today=dayKey();
     if(today!==currentDay){
       if(calendarSelectedDate===currentDay){calendarSelectedDate=today;calendarMonth=dateFromKey(today);}
       currentDay=today;
       const todayText=document.getElementById('today-label');if(todayText)todayText.textContent=todayLabel();
       if(activePage==='calendar')renderCalendar();
+      if(activePage==='overview')refreshNotices();
     }
   },1000);
 })();

@@ -1,0 +1,3 @@
+[functions.fieldnote-reminders]
+# Auth is checked inside the function for both user sessions and the private cron job.
+verify_jwt = false
