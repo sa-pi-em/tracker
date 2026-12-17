@@ -34,6 +34,7 @@
   let calendarSelectedDate = dayKey();
   let calendarMonth = dateFromKey(calendarSelectedDate);
   let currentDay = calendarSelectedDate;
+  let clockTimer;
   let syllabusFilter = 'All sections';
   let wheelRotation = 0;
   let spinLocked = false;
@@ -140,7 +141,10 @@
     return data;
   }
   async function authRequest(path, body) {
-    const response=await fetch(`${cloudBase}/auth/v1${path}`,{method:'POST',headers:{apikey:cloudKey,'Content-Type':'application/json'},body:JSON.stringify(body)});
+    const response=await fetch(`${cloudBase}/auth/v1${path}`,{
+      method:'POST',headers:{apikey:cloudKey,'Content-Type':'application/json'},
+      body:JSON.stringify(body),signal:AbortSignal.timeout(15000)
+    });
     return responseData(response);
   }
   async function refreshCloudAuth() {
@@ -158,7 +162,7 @@
   async function cloudRequest(path, options={}, retry=true) {
     const token=await validAccessToken();
     const headers={apikey:cloudKey,Authorization:`Bearer ${token}`,...(options.body?{'Content-Type':'application/json'}:{}),...(options.headers||{})};
-    const response=await fetch(`${cloudBase}${path}`,{...options,headers});
+    const response=await fetch(`${cloudBase}${path}`,{signal:AbortSignal.timeout(15000),...options,headers});
     if(response.status===401&&retry){await refreshCloudAuth();return cloudRequest(path,options,false);}
     return responseData(response);
   }
@@ -212,6 +216,9 @@
   }
   function applyCloudSnapshot(snapshot, userId, dirty=false) {
     state = {...cloudSnapshot(snapshot), cloudUserId:userId, cloudDirty:dirty};
+    persistState();
+  }
+  function persistState() {
     try{localStorage.setItem(STORE_KEY,JSON.stringify(state));}
     catch(_){document.getElementById('save-status-text').textContent='Storage is unavailable';}
   }
@@ -224,27 +231,48 @@
     });
     return result?.length===1;
   }
-  async function uploadCloudSnapshot(version=cloudSaveVersion) {
-    if(!cloudUser||!cloudConfigured()||version!==cloudSaveVersion)return;
+  function uploadCloudSnapshot(version=cloudSaveVersion) {
+    const userId = cloudUser?.id;
+    const upload = cloudSyncChain.then(() => writeCloudSnapshot(userId,version));
+    cloudSyncChain = upload.catch(() => {});
+    return upload;
+  }
+  async function writeCloudSnapshot(userId,version) {
+    if (!userId || cloudUser?.id !== userId || !cloudConfigured() || version !== cloudSaveVersion) return;
     setCloudStatus('Syncing…','syncing');
     await cloudRequest(`/rest/v1/study_data?on_conflict=user_id`,{
       method:'POST',headers:{Prefer:'resolution=merge-duplicates,return=minimal'},
-      body:JSON.stringify({user_id:cloudUser.id,data:cloudSnapshot(),updated_at:new Date().toISOString()})
+      body:JSON.stringify({user_id:userId,data:cloudSnapshot(),updated_at:new Date().toISOString()})
     });
-    if(version===cloudSaveVersion){state.cloudUserId=cloudUser.id;state.cloudDirty=false;try{localStorage.setItem(STORE_KEY,JSON.stringify(state));}catch(_){};setCloudStatus('Cloud synced','connected');}
-    else scheduleCloudSave();
+    if (version !== cloudSaveVersion || cloudUser?.id !== userId) return;
+    state.cloudUserId = userId;
+    state.cloudDirty = false;
+    persistState();
+    setCloudStatus('Cloud synced','connected');
   }
   function scheduleCloudSave() {
     if(!cloudUser||!cloudAutoSyncReady()||pendingCloudChoice)return;
     cloudSaveVersion++;const version=cloudSaveVersion;clearTimeout(cloudSyncTimer);setCloudStatus('Saving…','syncing');
-    cloudSyncTimer=setTimeout(()=>{cloudSyncChain=cloudSyncChain.then(()=>uploadCloudSnapshot(version)).catch(error=>{setCloudStatus('Local copy saved','');setCloudMessage(error.message,true);});},800);
+    const userId = cloudUser.id;
+    cloudSyncTimer=setTimeout(()=>{
+      uploadCloudSnapshot(version).catch(error=>{
+        if (cloudSaveVersion !== version || cloudUser?.id !== userId) return;
+        setCloudStatus('Local copy saved','');
+        setCloudMessage(error.message,true);
+      });
+    },800);
   }
   async function synchronizeCloud(retryCleanup=true) {
     if(!cloudUser||!cloudConfigured())return true;
     if(pendingCloudChoice)return false;
-    clearTimeout(cloudSyncTimer);const syncVersion=++cloudSaveVersion;
-    setCloudStatus('Syncing…','syncing');
+    clearTimeout(cloudSyncTimer);
     const userId=cloudUser.id;
+    setCloudStatus('Syncing…','syncing');
+    // Let a write already in progress finish before comparing the two copies.
+    const pendingVersion = cloudSaveVersion;
+    await cloudSyncChain;
+    if (pendingVersion !== cloudSaveVersion || cloudUser?.id !== userId) return false;
+    const syncVersion = ++cloudSaveVersion;
     const path=`/rest/v1/study_data?select=data,updated_at&user_id=eq.${encodeURIComponent(userId)}&limit=1`;
     const rows=await cloudRequest(path);
     if(syncVersion!==cloudSaveVersion || cloudUser?.id!==userId)return false;
@@ -277,8 +305,14 @@
           throw new Error('The account changed during sync. Sync again to load the latest copy.');
         }
       }
-      applyCloudSnapshot(remote,userId,false);
+      const snapshot = cloudSnapshot(remote);
+      const changed = JSON.stringify(cloudSnapshot()) !== JSON.stringify(snapshot);
+      if (changed || state.cloudUserId !== userId || state.cloudDirty) {
+        state = {...snapshot,cloudUserId:userId,cloudDirty:false};
+        persistState();
+      }
       setCloudStatus('Cloud synced','connected');
+      if (!changed) return true;
     }
     render();
     return true;
@@ -366,8 +400,9 @@
   async function signOutCloud() {
     await detachDevice();
     try{if(cloudAuth?.access_token&&cloudConfigured())await cloudRequest('/auth/v1/logout',{method:'POST'});}catch(_){}
+    clearTimeout(cloudSyncTimer);
+    cloudSaveVersion++;
     cloudAuth=null;cloudUser=null;cloudSyncReadyUserId='';pendingCloudChoice=null;confirmingCloudReplace=false;storeCloudAuth();setCloudStatus(cloudConfigured()?'Connect to sync':'Local only','');
-    if(state.cloudUserId){state.cloudDirty=true;try{localStorage.setItem(STORE_KEY,JSON.stringify(state));}catch(_){}}
     updateCloudModal();setCloudMessage('Signed out. This browser copy remains saved locally.');
   }
   async function manualCloudSync() {
@@ -378,10 +413,10 @@
   }
   function saveState() {
     if (pendingCloudChoice) pendingCloudChoice.local=copyStudyData(state);
-    if (cloudUser && !pendingCloudChoice && cloudAutoSyncReady()) {
-      state.cloudUserId = cloudUser.id;
+    if (state.cloudUserId || cloudAutoSyncReady()) {
       state.cloudDirty = true;
     }
+    if (cloudUser && !pendingCloudChoice && cloudAutoSyncReady()) state.cloudUserId = cloudUser.id;
     try {
       localStorage.setItem(STORE_KEY, JSON.stringify(state));
       const status = document.getElementById('save-status-text');
@@ -855,6 +890,7 @@
     if(activePage==='syllabus')renderSyllabus();
     if(activePage==='wheel')renderWheel();
     if(activePage==='calendar')renderCalendar();
+    scheduleClock();
   }
   function refreshProgressIndicators() {
     const stats=getStats(activeCourse);
@@ -926,8 +962,7 @@
       button.disabled=false;button.innerHTML=icon('rotate-cw')+'Spin again';
     },matchMedia('(prefers-reduced-motion: reduce)').matches?50:4300);
   }
-  function updateCountdownClocks() {
-    const now=Date.now();
+  function updateCountdownClocks(now) {
     document.querySelectorAll('[data-countdown]').forEach(clock=>{
       const exam=EXAMS[clock.dataset.countdown], value=countdown(exam,now);
       if(typeof value==='string'){
@@ -940,6 +975,27 @@
       const next=exam.slots.find(slot=>slot.startsAt>now);
       clock.nextElementSibling.querySelectorAll('[data-slot]').forEach(el=>el.classList.toggle('next',el.dataset.slot===next?.label));
     });
+  }
+  function scheduleClock() {
+    clearTimeout(clockTimer);
+    if (document.hidden) return;
+    const now = Date.now();
+    const today = dayKey(now);
+    if (today !== currentDay) {
+      if (calendarSelectedDate === currentDay) {
+        calendarSelectedDate = today;
+        calendarMonth = dateFromKey(today);
+      }
+      currentDay = today;
+      const todayText = document.getElementById('today-label');
+      if (todayText) todayText.textContent = todayLabel();
+      if (activePage === 'calendar') renderCalendar();
+      if (activePage === 'overview') refreshNotices();
+    }
+    if (activePage === 'overview') updateCountdownClocks(now);
+    const hasCountdown = activePage === 'overview' && examIds.some(id => now < EXAMS[id].endsAt);
+    const nextDay = Date.parse(today + 'T00:00:00+05:30') + 86400000;
+    clockTimer = setTimeout(scheduleClock,hasCountdown ? 1000 : Math.max(1,nextDay-now));
   }
   function openCourse(id) {
     activeCourse=id;
@@ -1013,20 +1069,10 @@
   document.getElementById('cloud-signout').addEventListener('click',signOutCloud);
   document.addEventListener('keydown',e=>{if(e.key==='Escape')closeCloudModal();});
   document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&cloudUser)synchronizeCloud().catch(error=>{setCloudStatus('Sync needs attention','');setCloudMessage(error.message,true);});});
+  document.addEventListener('visibilitychange',scheduleClock);
   document.getElementById('total-topics').textContent=String(TOTAL_SYLLABUS_TOPICS);
   setAuthMode('signin');
   if(!calendarLink()) render();
   window.addEventListener('hashchange',calendarLink);
   initializeCloudSession().then(()=>{if(reminderDialog.open)openReminders();});
-  setInterval(()=>{
-    if(activePage==='overview')updateCountdownClocks();
-    const today=dayKey();
-    if(today!==currentDay){
-      if(calendarSelectedDate===currentDay){calendarSelectedDate=today;calendarMonth=dateFromKey(today);}
-      currentDay=today;
-      const todayText=document.getElementById('today-label');if(todayText)todayText.textContent=todayLabel();
-      if(activePage==='calendar')renderCalendar();
-      if(activePage==='overview')refreshNotices();
-    }
-  },1000);
 })();
