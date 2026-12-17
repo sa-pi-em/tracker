@@ -67,7 +67,7 @@ async function send(channel:Channel,item:Notice,tag:string,keys:Vapid) {
       ...options, method:'POST',
       headers:{'api-key':env('BREVO_API_KEY'),'content-type':'application/json'},
       body:JSON.stringify({
-        sender:{name:'Fieldnote',email:env('BREVO_SENDER')}, to:[{email:channel.email}],
+        sender:{name:'Fieldnote Reminders',email:env('BREVO_SENDER')}, to:[{email:channel.email}],
         subject:heading(item),headers:{IdempotencyKey:tag},
         textContent:[heading(item),item.date + ' · India time', '',item.body,'',
           'Open your calendar',site+'#calendar/'+item.date,'',
