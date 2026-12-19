@@ -28,7 +28,9 @@ The priority list uses one estimated primary topic for each question, based on t
 
 Paper I has 100 questions in 120 minutes. Paper II has 150 questions in 180 minutes. Leaving the page keeps the deadline running. Only the latest attempt per paper is saved in this browser, separately for guests and each signed-in account. Attempts and any personal answer keys are excluded from cloud sync and tracker backups. Delete an attempt from Timed mocks to clear it.
 
-Where an archived UPSC key was verified, the results link to that Series A source. Other mocks support response review and optional scoring with a supplied key. Use A–D in question order and a dash for dropped items. Practice scores award 2 marks for a correct answer and deduct 2/3 for an incorrect one. Blank and dropped items score zero.
+Where an archived UPSC key was verified, the results link to that Series A source. The 2026 mocks estimate scores using the supplied MADE EASY solutions for GS Set D and E&T Set C. Review shows the corresponding question and PDF answer page. The estimates exclude GS Q85 and E&T Q30 and Q138 because the source gives no option. GS Q73 uses the printed B with an ambiguity warning.
+
+For papers without a verified UPSC key, you can supply your own Series A key after submission. It takes precedence over provisional scoring. Use A–D in question order and a dash for excluded items. Practice scores award 2 marks for a correct answer and deduct 2/3 for an incorrect one. Blank and excluded items score zero.
 
 ## Event reminders
 

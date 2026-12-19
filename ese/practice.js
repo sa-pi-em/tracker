@@ -34,6 +34,11 @@
     });
     return {right,wrong,skipped,dropped,marks:Math.round((6*right-2*wrong)*100/3)/100};
   }
+  const scoringKey=(p,a)=>p.key || a?.key || p.provisional?.key;
+  function solutionNumber(ref,q){
+    const size=ref.key.length/ref.starts.length;
+    return ref.starts[Math.floor((q-1)/size)]+(q-1)%size;
+  }
   function locate(p,q){
     const page=p.pages.findIndex(([first,,...ys])=>q>=first && q<first+ys.length);
     const [first,mid,...ys]=p.pages[page];
@@ -43,7 +48,7 @@
       height:next && Math.sign(next)===Math.sign(y)?Math.abs(next)-Math.abs(y):0};
   }
   if(typeof module!=='undefined' && module.exports){
-    module.exports={ranked,grade,locate,lengthMs};
+    module.exports={ranked,grade,locate,lengthMs,scoringKey,solutionNumber};
     return;
   }
 
@@ -131,10 +136,11 @@
       <p>Series A · ${gs?'100 questions · 2 hours · 200':'150 questions · 3 hours · 300'} marks · +2 correct · −⅔ incorrect · 0 blank</p></div></div>
       <p class="ese-hint">The timer keeps running if you leave. Your latest attempt per paper stays in this browser only. For self-scored papers, add a Series A key after submission or review your responses ungraded.</p>
       <div class="ese-papers">${data.papers.filter(p=>p.sub===sub).map(p=>{
-        const a=read(p),done=finished(a),key=p.key||a?.key;
+        const a=read(p),done=finished(a),key=scoringKey(p,a);
+        const label=p.key?'Auto-scored':a?.key?'Your key':p.provisional?'Provisional · MADE EASY':'Self-scored';
         const status=!a?'Ready to start':done?(key?grade(a.answers,key).marks+' marks':answered(a)+' answered'):`${answered(a)}/${p.tags.length} answered · In progress`;
         return `<article data-id="${p.id}"><div><h3>${p.year}</h3>
-          <span class="ese-status ${p.key?'keyed':''}">${p.key?'Auto-scored':'Self-scored'}</span></div>
+          <span class="ese-status ${p.key?'keyed':''}">${label}</span></div>
           <p>${status}</p><div class="ese-row">${btn('start',!a?'Start mock':done?'Results':'Resume',true)}
           ${btn('browse','View paper')}${a?'<button class="text-link" data-do="delete">Delete</button>':''}</div></article>`;
       }).join('')}</div>
@@ -171,20 +177,24 @@
   function results(){
     view='results';
     full=false;
-    const key=paper.key||attempt.key;
+    const key=scoringKey(paper,attempt);
+    const ref=!attempt.key && paper.provisional;
     const result=key?grade(attempt.answers,key):null;
     const total=paper.tags.length;
     const wrong=key?attempt.answers.flatMap((a,i)=>a && key[i]!=='-' && a!==key[i]?[i+1]:[]):[];
     root.innerHTML=`<section class="panel ese-results">
       <div class="eyebrow">${paper.year} · ${labels[sub]} · Series A</div>
       <h1>${result?result.marks+' / '+(total-result.dropped)*2+' marks':'Mock submitted'}</h1>
-      <p>${result?`${result.right} correct · ${result.wrong} incorrect · ${result.skipped} skipped · ${result.dropped} dropped`:`${answered(attempt)} answered · ${total-answered(attempt)} skipped · Ungraded`} · ${attempt.flags.length} flagged</p>
+      <p>${result?`${result.right} correct · ${result.wrong} incorrect · ${result.skipped} skipped · ${result.dropped} ${ref?'unscored':'dropped'}`:`${answered(attempt)} answered · ${total-answered(attempt)} skipped · Ungraded`} · ${attempt.flags.length} flagged</p>
+      ${ref?`<p><b>Provisional score</b> using MADE EASY Set ${ref.set}, matched to Series A. UPSC’s final key may differ.
+        ${[...key].flatMap((v,i)=>v==='-'?['Q'+(i+1)]:[]).join(' and ')} excluded because the solution gives no answer.
+        ${Object.entries(ref.notes||{}).map(([n,note])=>'Q'+n+' · '+note).join(' ')}</p>`:''}
       <div class="ese-row">${btn('review','Review answers',true)}${btn('back','All mocks')}${btn('retake','Retake')}</div>
       ${paper.key?`<p>Practice score using <a target="_blank" rel="noopener" href="${paper.source}">UPSC’s archived Series A key ↗</a>.</p>`:`
-      <details class="ese-key" ${key?'':'open'}><summary>${key?'Edit your answer key':'Score with your own answer key'}</summary>
-        <p>No verified key included. Paste ${total} letters in order (A–D). Spaces and line breaks are fine. Use a dash for a dropped question.</p>
-        <textarea class="input" aria-label="Series A answer key" rows="4" maxlength="1000" spellcheck="false">${key||''}</textarea>
-        ${btn('score','Calculate score')}${key?btn('unscore','Remove key'):''}
+      <details class="ese-key" ${key?'':'open'}><summary>${attempt.key?'Edit your answer key':'Score with your own answer key'}</summary>
+        <p>Paste ${total} Series A answers in order (A–D). Spaces and line breaks are fine. Use a dash for a dropped question.</p>
+        <textarea class="input" aria-label="Series A answer key" rows="4" maxlength="1000" spellcheck="false">${attempt.key||''}</textarea>
+        ${btn('score','Calculate score')}${attempt.key?btn('unscore',paper.provisional?'Restore provisional key':'Remove key'):''}
       </details>`}
       ${wrong.length?`<h3>Revisit these topics</h3>${[...new Set(wrong.map(n=>paper.tags[n-1]))].map(tag=>`<div class="ese-references"><b>${topicName(tag)}</b>${wrong.filter(n=>paper.tags[n-1]===tag).map(n=>`<button data-do="review" data-number="${n}">Q${n}</button>`).join('')}</div>`).join('')}`:''}
       <h3>Answer sheet</h3>${palette()}
@@ -192,12 +202,13 @@
     window.scrollTo(0,0);
   }
   function palette(){
-    const key=paper.key||attempt?.key;
+    const key=scoringKey(paper,attempt);
     const review=view==='review'||view==='results';
     return `<div class="ese-grid">${paper.tags.map((_,i)=>{
       const a=attempt?.answers[i],flag=attempt?.flags.includes(i+1);
       const state=review && key && key[i]==='-'?'dropped':!a?'blank':review && key?(a===key[i]?'correct':'wrong'):'answered';
-      return `<button data-do="${view==='results'?'review':'jump'}" data-number="${i+1}" class="${state} ${flag?'flagged':''}" aria-label="Question ${i+1}, ${state}${flag?', flagged':''}" ${i+1===q && view!=='results'?'aria-current="true"':''}>${i+1}${review?' · '+(a||'–'):''}</button>`;
+      const label=state==='dropped' && paper.provisional && !attempt.key?'unscored':state;
+      return `<button data-do="${view==='results'?'review':'jump'}" data-number="${i+1}" class="${state} ${flag?'flagged':''}" aria-label="Question ${i+1}, ${label}${flag?', flagged':''}" ${i+1===q && view!=='results'?'aria-current="true"':''}>${i+1}${review?' · '+(a||'–'):''}</button>`;
     }).join('')}</div>`;
   }
   function reader(){
@@ -265,13 +276,15 @@
   }
   function controls(){
     const exam=view==='exam',review=view==='review';
-    const actual=attempt?.answers[q-1],key=paper.key||attempt?.key;
+    const actual=attempt?.answers[q-1],key=scoringKey(paper,attempt);
+    const ref=review && !attempt.key && paper.provisional;
     const flag=attempt?.flags.includes(q);
     const tag=paper.tags[q-1];
     el('#ese-answered').textContent=attempt?`${answered(attempt)} answered · ${attempt.flags.length} flagged`:'Untimed · '+paper.tags.length+' questions';
     el('#ese-controls').innerHTML=`
       ${exam?`<div class="ese-options">${['A','B','C','D'].map(a=>`<button data-do="answer" data-value="${a}" aria-label="Answer ${a}" aria-pressed="${a===actual}">${a}</button>`).join('')}${btn('clear','Clear')}</div>`:''}
-      ${review?`<p>Your answer <b>${actual||'Blank'}</b> · ${!key?'Ungraded':key[q-1]==='-'?'Dropped':'Key <b>'+key[q-1]+'</b>'}${flag?' · Flagged':''}</p>`:''}
+      ${review?`<p>Your answer <b>${actual||'Blank'}</b> · ${!key?'Ungraded':key[q-1]==='-'?(ref?'Unscored':'Dropped'):'Key <b>'+key[q-1]+'</b>'}${flag?' · Flagged':''}</p>`:''}
+      ${ref?`<p>Provisional · MADE EASY Set ${ref.set} · Q${solutionNumber(ref,q)} · PDF p. ${ref.pages[q-1]}${ref.notes?.[q]?'<br>'+ref.notes[q]:''}</p>`:''}
       ${!exam?`<p>${data.topics[tag[0]][0]} · <b>${topicName(tag)}</b></p>`:''}
       <div class="ese-tools">
         <button class="btn btn-secondary" data-do="prev" ${q===1?'disabled':''}>Previous</button>
@@ -376,7 +389,7 @@
       root.innerHTML='<p role="status">Loading the ESE paper index…</p>';
       if(!loading)loading=new Promise((resolve,reject)=>{
         const script=document.createElement('script');
-        script.src='ese/data.js?v=20261220';
+        script.src='ese/data.js?v=20261220-me';
         script.onload=()=>resolve(window.ESE_DATA);
         script.onerror=reject;
         document.head.append(script);

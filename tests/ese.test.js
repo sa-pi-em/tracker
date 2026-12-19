@@ -6,7 +6,7 @@ const path=require('node:path');
 global.window={};
 require('../ese/data.js');
 const data=window.ESE_DATA;
-const {ranked,grade,locate,lengthMs}=require('../ese/practice.js');
+const {ranked,grade,locate,lengthMs,scoringKey,solutionNumber}=require('../ese/practice.js');
 
 test('Every year has both papers, numbered scans, complete tags and valid keys',()=>{
   assert.equal(data.papers.length,20);
@@ -54,4 +54,36 @@ test('Scoring deducts one third, excludes drops, and rounds only the total',()=>
   assert.deepEqual(grade(['A','B','','D'],'ACD-'),{right:1,wrong:1,skipped:1,dropped:1,marks:1.33});
   assert.equal(grade(['A','A','A'],'DDD').marks,-2);
   for(const p of data.papers.filter(p=>p.key))assert.equal(grade([...p.key],p.key).marks,2*p.tags.length);
+});
+
+test('2026 Series A keys match the supplied MADE EASY answers in source order',()=>{
+  for(const [sub,set,answers,excluded] of [
+    ['gs','D','CDBBACBCBCBABBACBBCDDDBB*CABCAAADDBBCDACCBABBBDCDCABDABDACABABDCBDDDCAAABCBCDDADCDDDDDDADDBCCADDCADA',[85]],
+    ['ec','C','AD*CCADCBCBACDDCDBCBCACDCDDBDCAAABCDABBDCBCDCBDADDDBDCAAACBCAADBCDBABBCDDBCBBBBADCCADCBDAACBADCDCABABADADBDADCDABCCCCBAADCBDDDDCBDDACB*CBABBCAAAABABDD',[30,138]]
+  ]){
+    const paper=data.papers.find(p=>p.id==='2026-'+sub);
+    const ref=paper.provisional;
+    assert.equal(ref.set,set);
+    const key=scoringKey(paper);
+    assert.equal(key.length,answers.length);
+    const source=[];
+    for(let i=0;i<key.length;i++){
+      const n=solutionNumber(ref,i+1);
+      source[n-1]=key[i];
+      assert.ok(Number.isInteger(ref.pages[i]) && ref.pages[i]>=3);
+    }
+    assert.equal(source.join(''),answers.replaceAll('*','-'));
+    assert.deepEqual([...key].flatMap((v,i)=>v==='-'?[i+1]:[]),excluded);
+    const result=grade([...key.replaceAll('-','D')],key);
+    assert.equal(result.wrong,0);
+    assert.equal(result.marks,sub==='gs'?198:296);
+    const custom='A'.repeat(key.length);
+    assert.equal(scoringKey(paper,{key:custom}),custom);
+    assert.equal(scoringKey(paper,{}),key);
+    if(sub==='gs'){
+      assert.equal(solutionNumber(ref,73),3);
+      assert.equal(key[72],'B');
+      assert.match(ref.notes[73],/ambigu|possible/);
+    }
+  }
 });
