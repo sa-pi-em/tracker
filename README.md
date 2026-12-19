@@ -15,6 +15,7 @@ IIT Madras marks the GATE timetable as tentative. Check your admit card for your
 ## Using the tracker
 
 - Choose an exam to open its syllabus. Every topic has three independent checkmarks. Percentages are calculated per chapter and exam, with separate General Aptitude progress for EC and DA.
+- Open **Syllabus tracker → Common topics** to search shared areas or compare two or three exams. Pair filters include areas shared by all three. Open a comparison from any linked topic to see the corresponding chapters and mark each paper separately. The map is a study guide based on the tracker’s syllabi. Partial overlaps can differ in scope. A broad topic shown in multiple areas always uses the same saved checks for that paper.
 - Topic roulette accepts topics from all three syllabi and custom entries.
 - The browser saves progress, wheel topics and calendar events locally. Choose **Connect** for optional [Supabase sync](BACKEND_SETUP.md).
 - **Export backup** saves checkmarks, wheel topics and calendar events for all courses. **Import** accepts earlier backups and skips retired fields. Existing downloaded files stay as they were.

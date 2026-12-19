@@ -539,26 +539,47 @@
     return `<div class="summary-levels">${['Level 1','Level 2','Level 3'].map((name,i)=>`<article class="summary-level" data-summary-course="${courseId}" data-level="${i}"><div class="summary-level-top"><span class="level-pill"><span class="level-dot"></span>${name.toUpperCase()}</span><span class="summary-value">${stats.levelPct[i]}%</span></div><div class="bar-track"><div class="bar-fill" style="width:${stats.levelPct[i]}%"></div></div><div class="summary-caption">${stats.levelDone[i]} of ${stats.count} topics marked</div></article>`).join('')}</div>`;
   }
   function chapterPct(chapter, stats, level) { return stats.chapter[chapter.id].pct[level]; }
+  const relatedExams = new Map();
+  for (const area of window.COMMON_TOPICS) {
+    for (const {key,course} of area.rows) {
+      const others = relatedExams.get(key) || new Set();
+      for (const id of area.courses) if (id!==course) others.add(id);
+      relatedExams.set(key,others);
+    }
+  }
+  function topicChecks(courseId,chapter,i) {
+    const topic=chapter.topics[i];
+    const bits=bitsFor({key:`${courseId}:${chapter.id}:${i}`});
+    return `<div class="topic-checks">${bits.map((checked,level)=>`<label class="level-check" title="Mark ${esc(topic)} at Level ${level+1}"><input type="checkbox" data-check data-course="${courseId}" data-chapter="${chapter.id}" data-topic="${i}" data-level="${level}" ${checked?'checked':''} aria-label="${esc(window.SYLLABI[courseId].short)} · ${esc(topic)} — Level ${level+1}"><span>L${level+1}</span></label>`).join('')}</div>`;
+  }
   function renderChapter(chapter, courseId, stats, idx, openFirst) {
     const rows=chapter.topics.map((topic,i)=>{
-      const key=`${courseId}:${chapter.id}:${i}`; const bits=bitsFor({key});
-      return `<div class="topic-row" data-topic-row data-topic-text="${esc(topic.toLowerCase())}"><div class="topic-label"><span class="topic-code">${String(i+1).padStart(2,'0')}</span>${esc(topic)}</div><div class="topic-checks">${bits.map((checked,level)=>`<label class="level-check" title="Mark ${esc(topic)} at Level ${level+1}"><input type="checkbox" data-check data-course="${courseId}" data-chapter="${chapter.id}" data-topic="${i}" data-level="${level}" ${checked?'checked':''} aria-label="${esc(topic)} — Level ${level+1}"><span>L${level+1}</span></label>`).join('')}</div></div>`;
+      const exams=relatedExams.get(`${courseId}:${chapter.id}:${i}`);
+      const compare=exams ? `<button type="button" class="compare-topic" data-compare-topic="${courseId}:${chapter.id}:${i}">Compare with ${[...exams].map(id=>id==='ese'?'ESE':window.SYLLABI[id].sigil).join(' · ')}<span class="sr-only"> for ${esc(topic)}</span> ${icon('arrow-up-right')}</button>` : '';
+      return `<div class="topic-row" data-topic-row data-topic-text="${esc(topic.toLowerCase())}"><div class="topic-label"><span class="topic-code">${String(i+1).padStart(2,'0')}</span><div>${esc(topic)}${compare}</div></div>${topicChecks(courseId,chapter,i)}</div>`;
     }).join('');
     return `<details class="chapter-card" data-chapter-card data-group="${esc(chapter.group)}" data-chapter="${chapter.id}" ${openFirst?'open':''}><summary class="chapter-summary"><div class="chapter-name"><span class="chapter-index">${String(idx+1).padStart(2,'0')}</span><span><h3>${esc(chapter.title)}</h3><p>${chapter.topics.length} syllabus topics · ${esc(chapter.group)}</p></span></div><div class="chapter-levels">${[0,1,2].map(level=>`<div class="chapter-level" data-chapter-progress="${courseId}:${chapter.id}:${level}"><div class="chapter-level-head"><span>L${level+1}</span><b>${chapterPct(chapter,stats,level)}%</b></div><div class="bar-track"><div class="bar-fill" style="width:${chapterPct(chapter,stats,level)}%"></div></div></div>`).join('')}</div><span class="chapter-chevron">${icon("chevron-down")}</span></summary><div class="topic-header"><span>CHECK OFF EACH TOPIC AS YOU REVISIT IT</span><span class="topic-level-heads"><span>LEVEL 1</span><span>LEVEL 2</span><span>LEVEL 3</span></span></div><div class="topic-list">${rows}</div></details>`;
   }
   function renderSyllabus() {
-    const course=window.SYLLABI[activeCourse], stats=getStats(activeCourse);
-    syllabusFilter='All sections';
-    const [paper,subject]=course.name.split(' · ');
-    content.innerHTML=`
+    const tools=`
       <div class="syllabus-tools">
-        <nav class="course-tabs" aria-label="Choose syllabus">${Object.entries(window.SYLLABI).map(([id,item])=>`<button type="button" data-open-course="${id}" aria-pressed="${id===activeCourse}">${esc(item.short)}</button>`).join('')}</nav>
+        <nav class="course-tabs" aria-label="Choose syllabus">${Object.entries(window.SYLLABI).map(([id,item])=>`<button type="button" data-open-course="${id}" aria-pressed="${id===activeCourse}">${esc(item.short)}</button>`).join('')}
+          <button type="button" data-open-course="common" aria-pressed="${activeCourse==='common'}">Common topics</button>
+        </nav>
         <div class="head-actions">
           <button class="btn btn-secondary" data-export>${icon('download')}Export backup</button>
           <button class="btn btn-secondary" data-import>${icon('upload')}Import</button>
           <input id="backup-file" type="file" accept="application/json,.json" hidden>
         </div>
-      </div>
+      </div>`;
+    if (activeCourse==='common') {
+      renderCommonTopics(tools);
+      return;
+    }
+    const course=window.SYLLABI[activeCourse], stats=getStats(activeCourse);
+    syllabusFilter='All sections';
+    const [paper,subject]=course.name.split(' · ');
+    content.innerHTML=`${tools}
       <section class="page-head kind-${activeCourse}">
         <div class="eyebrow">Syllabus tracker · ${esc(paper)}</div>
         <h1>${esc(subject)}</h1><p>${esc(course.subtitle)}. Every topic has three separate revision passes.</p>
@@ -577,6 +598,93 @@
         <div class="chapter-list" id="chapter-list">${course.chapters.map((chapter,i)=>renderChapter(chapter,activeCourse,stats,i,i===0)).join('')}</div>
         <div class="no-results" id="no-results" hidden>No topics match that search.</div>
       </section>`;
+  }
+  const comparisons = [
+    ['All overlaps', []], ['All three', ['gate','da','ese']],
+    ['EC + DA', ['gate','da']], ['EC + ESE', ['gate','ese']], ['DA + ESE', ['da','ese']]
+  ];
+  let mapPair=0, mapSearch='', mapOrigin=null;
+  function renderCommonTopics(toolbar) {
+    content.innerHTML=`${toolbar}
+      <section class="page-head common-head">
+        <div class="eyebrow">Syllabus tracker · GATE &amp; UPSC ESE</div>
+        <h1>Common topics</h1>
+        <p>Compare the same subject across papers. Expand an area to see what differs and mark each exam separately.</p>
+      </section>
+      <section aria-label="Compare syllabi">
+        ${mapOrigin?`<button class="text-link map-back" data-map-back>${icon('chevron-left')} Back to ${esc(window.SYLLABI[mapOrigin.course].short)} · ${esc(mapOrigin.chapter.title)}</button>`:''}
+        <div class="panel-heading">
+          <div><h2 id="map-count" aria-live="polite"></h2><p>Direct matches cover the same material. Partial overlaps share only part of the syllabus.</p></div>
+          <label class="search-box">${icon('search')}<input id="map-search" type="search" value="${esc(mapSearch)}" placeholder="Search topics or chapters…" aria-label="Search common topics"></label>
+        </div>
+        <div class="filters"><div class="section-switcher" role="group" aria-label="Compare exams">
+          ${comparisons.map(([name],i)=>`<button type="button" data-map-pair="${i}" aria-pressed="${mapPair===i}" class="${mapPair===i?'active':''}">${name}</button>`).join('')}
+        </div></div>
+        <div id="map-list" class="chapter-list"></div>
+      </section>`;
+    renderMatches();
+  }
+  function matchProgress(area) {
+    const done=area.rows.reduce((sum,row)=>sum+bitsFor(row).filter(Boolean).length,0);
+    return `${done} / ${area.rows.length*3} checks`;
+  }
+  function renderMatches() {
+    const selected=comparisons[mapPair][1];
+    const normalize=text=>text.toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();
+    const query=normalize(mapSearch);
+    const matches=[];
+    const exactKey=mapOrigin && mapSearch===mapOrigin.title ? mapOrigin.key : null;
+    window.COMMON_TOPICS.forEach((area,index)=>{
+      if (!selected.every(id=>area.courses.includes(id))) return;
+      if (exactKey && !area.rows.some(row=>row.key===exactKey)) return;
+      if (query && !exactKey && ![area.title,area.note,...area.rows.flatMap(r=>[r.title,r.chapter.title])].some(s=>normalize(s).includes(query))) return;
+      const badges=area.courses.map(id=>`<span class="kind-${id}">${esc(window.SYLLABI[id].short)}</span>`).join('');
+      matches.push(`<details class="chapter-card map-card" data-area="${index}">
+        <summary class="chapter-summary">
+          <div class="chapter-name"><span><h3>${esc(area.title)}</h3>
+            <p>${area.note?'Partial overlap':'Direct match'} · <span data-map-progress>${matchProgress(area)}</span></p></span></div>
+          <div class="map-badges">${badges}</div><span class="chapter-chevron">${icon('chevron-down')}</span>
+        </summary>
+      </details>`);
+    });
+    document.getElementById('map-count').textContent=`${matches.length} shared ${matches.length===1?'area':'areas'}`;
+    const list=document.getElementById('map-list');
+    list.innerHTML=matches.join('') || '<div class="no-results">No matches. Try another topic or exam pair.</div>';
+    if (exactKey) {
+      for (const card of list.querySelectorAll('[data-area]')) card.open=true;
+    } else if (matches.length===1) list.firstElementChild.open=true;
+  }
+  // Build checkboxes only for comparisons the student opens.
+  content.addEventListener('toggle',event=>{
+    const card=event.target;
+    if (!card.open || !card.matches('[data-area]') || card.children.length>1) return;
+    const area=window.COMMON_TOPICS[card.dataset.area];
+    let previous, previousCourse;
+    const rows=area.rows.map(row=>{
+      const {course,chapter,index,title}=row;
+      const heading=previous===chapter && previousCourse===course ? '' :
+        `<div class="topic-header kind-${course}"><span><b>${esc(window.SYLLABI[course].short)}</b> · ${esc(chapter.title)}</span>
+         <span class="topic-level-heads"><span>L1</span><span>L2</span><span>L3</span></span></div>`;
+      previous=chapter;
+      previousCourse=course;
+      return `${heading}<div class="topic-row"><div class="topic-label">${esc(title)}</div>${topicChecks(course,chapter,index)}</div>`;
+    });
+    card.insertAdjacentHTML('beforeend', (area.note?`<p class="map-note">${esc(area.note)}</p>`:'')+rows.join(''));
+  },true);
+  function compareTopic(key) {
+    const area=window.COMMON_TOPICS.find(a=>a.rows.some(row=>row.key===key));
+    mapOrigin=area.rows.find(row=>row.key===key);
+    mapPair=0;
+    mapSearch=mapOrigin.title;
+    openCourse('common');
+  }
+  function returnToTopic() {
+    const {course,key,chapter}=mapOrigin;
+    openCourse(course);
+    for (const card of content.querySelectorAll('[data-chapter-card]')) card.open=card.dataset.chapter===chapter.id;
+    const button=content.querySelector(`[data-compare-topic="${key}"]`);
+    button.focus({preventScroll:true});
+    button.scrollIntoView({block:'center'});
   }
   function wheelOptions() {
     return Object.entries(window.SYLLABI).map(([id,c])=>c.chapters.map(ch=>`<optgroup label="${esc(c.short)} · ${esc(ch.title)}">${ch.topics.map((t,i)=>`<option value="${esc(id+':'+ch.id+':'+i)}">${esc(t)}</option>`).join('')}</optgroup>`).join('')).join('');
@@ -1006,8 +1114,23 @@
     if(e.target.closest('[data-reminders]')){openReminders();return;}
     const notice=e.target.closest('[data-notice-day]');
     if(notice){openCalendarDay(notice.dataset.noticeDay);return;}
+    const compare=e.target.closest('[data-compare-topic]');
+    if(compare){compareTopic(compare.dataset.compareTopic);return;}
+    if(e.target.closest('[data-map-back]')){returnToTopic();return;}
+    const pair=e.target.closest('[data-map-pair]');
+    if(pair){
+      mapPair=Number(pair.dataset.mapPair);
+      content.querySelectorAll('[data-map-pair]').forEach(button=>{
+        button.classList.toggle('active',button===pair);
+        button.setAttribute('aria-pressed',String(button===pair));
+      });
+      renderMatches();return;
+    }
     const courseButton=e.target.closest('[data-open-course]');
-    if(courseButton){openCourse(courseButton.dataset.openCourse);return;}
+    if(courseButton){
+      mapOrigin=null;mapPair=0;mapSearch='';
+      openCourse(courseButton.dataset.openCourse);return;
+    }
     const navBtn=e.target.closest('[data-go]');if(navBtn){nav(navBtn.dataset.go);return;}
     const monthButton=e.target.closest('[data-calendar-month]');
     if(monthButton){
@@ -1032,11 +1155,22 @@
       bits[Number(c.dataset.level)]=c.checked;
       if(isEmptyTopic(bits))delete state.progress[key];
       else state.progress[key]=bits;
-      saveState();refreshProgressIndicators();
+      saveState();
+      if(activeCourse==='common'){
+        // A broad ESE item may appear in multiple comparisons.
+        for(const input of content.querySelectorAll(`[data-check][data-course="${c.dataset.course}"][data-chapter="${c.dataset.chapter}"][data-topic="${c.dataset.topic}"][data-level="${c.dataset.level}"]`)) input.checked=c.checked;
+        for(const card of content.querySelectorAll('[data-area]')){
+          const area=window.COMMON_TOPICS[card.dataset.area];
+          if(area.rows.some(row=>row.key===key)) card.querySelector('[data-map-progress]').textContent=matchProgress(area);
+        }
+      }else refreshProgressIndicators();
     }
     if(e.target.id==='backup-file')importBackup(e.target.files?.[0]);
   });
-  content.addEventListener('input',e=>{if(e.target.id==='syllabus-search')applySyllabusFilters();});
+  content.addEventListener('input',e=>{
+    if(e.target.id==='syllabus-search')applySyllabusFilters();
+    if(e.target.id==='map-search'){mapSearch=e.target.value;renderMatches();}
+  });
   content.addEventListener('submit',e=>{
     if(e.target.id==='calendar-event-form'){
       e.preventDefault();const form=new FormData(e.target),title=String(form.get('title')||'').trim().replace(/\s+/g,' '),date=String(form.get('date')||'');

@@ -197,6 +197,32 @@ details[open] .chapter-chevron{transform:rotate(180deg)}
 .level-check input:checked+span:before{content:"";width:10px;height:5px;transform:translateY(-1px) rotate(-45deg);border:solid white;border-width:0 0 2px 2px}
 .level-check input:focus-visible+span{outline:3px solid #5585fa;outline-offset:3px}
 .no-results,.empty-state{padding:35px 12px;text-align:center;color:var(--muted)}
+/* Cross-exam comparisons */
+.common-head{--tint:#edf4ff}
+[data-theme=dark] .common-head{--tint:#142947}
+.compare-topic,.map-back{display:flex;align-items:center;gap:4px;color:var(--blue);font-weight:640}
+.compare-topic{font-size:12px;min-height:25px;text-align:left}
+.compare-topic .icon{height:13px;width:13px}
+.compare-topic:hover,.map-back:hover{text-decoration:underline}
+.map-back{margin-bottom:18px;text-align:left}
+.map-card .chapter-summary{grid-template-columns:1fr auto 22px}
+.map-card .chapter-name{min-width:0;overflow-wrap:anywhere}
+.map-card .topic-header{letter-spacing:.015em;font-size:13px}
+.map-card .topic-header b{color:var(--accent)}
+.map-badges{display:flex;gap:6px;flex-wrap:wrap}
+.map-badges span{font-size:12px;font-weight:700;color:var(--accent);background:var(--tint);padding:5px 10px;border-radius:9px}
+.map-note{padding:0 var(--pad) 16px;font-size:14px}
+[data-course=common] .section-switcher{flex-wrap:wrap}
+@media(max-width:980px){
+  .syllabus-tools{flex-wrap:wrap;gap:12px}
+  .map-card .chapter-summary{grid-template-columns:1fr 22px;gap:10px}
+  .map-badges{grid-area:2/1/3/3}
+}
+@media(max-width:580px){
+  .course-tabs{display:grid;grid-template-columns:1fr 1fr}
+  .map-card .topic-header{font-size:12px}
+  .map-badges span{font-size:11px;padding:4px 7px}
+}
 
 /* Roulette */
 .roulette-layout,.calendar-layout{display:grid;grid-template-columns:1.1fr 1fr;gap:var(--gap);align-items:start}
