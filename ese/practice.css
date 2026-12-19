@@ -1,0 +1,109 @@
+/* ESE study priorities and timed paper reader */
+@media(min-width:981px) and (max-width:1260px){
+  .primary-nav{gap:1px}
+  .nav-link{padding-inline:10px}
+  .long-nav{display:none}
+  .nav-link span::first-letter{text-transform:uppercase}
+}
+@media(min-width:781px) and (max-width:1110px){
+  .cloud-state span{position:absolute;clip-path:inset(50%);height:1px;width:1px;overflow:hidden}
+  .nav-link{padding-inline:7px;gap:5px}
+}
+@media(max-width:780px){
+  .nav-link{font-size:clamp(10px,2.7vw,12px)}
+}
+.ese-tools,.ese-row,.ese-references,.ese-papers article>div:first-child{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.ese-tools,.ese-papers article>div:first-child{justify-content:space-between}
+.ese-tools{margin-bottom:17px}
+[data-page=practice] .section-switcher{flex-wrap:wrap}
+[data-page=practice] .btn{min-height:40px;padding:9px 14px}
+[data-page=practice] .panel-heading{flex-wrap:wrap}
+[data-page=practice] h2{font-size:clamp(19px,2vw,24px)}
+[data-page=practice] a:hover{text-decoration:underline}
+[data-page=practice] .eyebrow{margin-bottom:6px}
+#ese-years{width:auto}
+.ese-hint,.ese-method,.ese-topics,.ese-key,#ese-answered{font-size:14px}
+.ese-hint{color:var(--muted);margin-bottom:15px}
+.ese-method summary,.ese-key summary,.ese-topics summary{font-weight:650;color:var(--blue)}
+.ese-method[open]{width:100%;padding:12px;background:var(--soft);border-radius:10px}
+.ese-ranking>details{border-top:1px solid var(--line)}
+.ese-ranking>details>summary{display:grid;grid-template-columns:auto minmax(0,1.45fr) minmax(100px,1fr) 112px 18px;gap:18px;padding:16px 4px;align-items:center;list-style:none}
+.ese-ranking>details>summary::-webkit-details-marker{display:none}
+.ese-ranking>details[open] .ese-chevron{transform:rotate(180deg)}
+.ese-title,.ese-count{display:grid;gap:3px}
+.ese-title strong{font-size:16px;letter-spacing:-.02em}
+.ese-title small,.ese-count small{color:var(--muted);font-size:13px}
+.ese-count{text-align:right;font-variant-numeric:tabular-nums}
+.ese-bar,.ese-bar i{display:block;height:9px;border-radius:6px;background:var(--soft)}
+.ese-bar i{background:var(--blue)}
+.ese-topics{border-radius:14px;padding:6px 18px;background:var(--soft);margin-bottom:14px}
+.ese-topics details+details{border-top:1px solid var(--line)}
+.ese-topics summary{padding:12px 0}
+.ese-references{padding-bottom:10px;gap:7px}
+.ese-references button,.ese-grid button,.ese-options button[aria-pressed]{background:var(--surface);border:1px solid var(--line);border-radius:9px;min-height:37px;padding:5px 10px;font-size:13px;font-weight:650}
+.ese-papers{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(310px,100%),1fr));gap:14px}
+.ese-papers article{background:var(--soft);padding:19px;border-radius:15px}
+.ese-papers h3{font:650 28px var(--serif);letter-spacing:-.03em}
+.ese-status{padding:5px 10px;background:var(--surface);font-size:12px;border-radius:18px;font-weight:670}
+.ese-status.keyed,.ese-grid .correct{background:#d9f6ed;color:#095841}
+.ese-papers p,.ese-results p{margin:10px 0 16px}
+.ese-papers .text-link{margin-left:auto}
+.ese-reader-head{position:sticky;top:78px;z-index:3;padding:12px 0;margin-bottom:5px;background:var(--bg)}
+#ese-timer{color:var(--blue);font-size:22px;font-variant-numeric:tabular-nums}
+#ese-timer.urgent{color:#db603b}
+.ese-desk{display:grid;grid-template-columns:minmax(0,1fr) minmax(270px,31%);align-items:start;gap:18px}
+.ese-desk .panel{padding:16px}
+.ese-sheet>.ese-tools{font-size:14px;margin-bottom:10px}
+.ese-scan{overflow:auto;overflow-x:hidden;height:clamp(295px,calc(100dvh - 460px),810px);border:1px solid var(--line);border-radius:10px;background:white;overscroll-behavior:contain}
+.ese-scan img{display:block;max-width:none;width:100%;height:auto}
+.ese-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(49px,1fr));gap:6px;position:relative}
+.ese-side .ese-grid{max-height:clamp(270px,calc(100dvh - 396px),810px);overflow:auto;margin-bottom:14px;padding:4px}
+.ese-grid button{position:relative;padding:5px 2px;min-height:40px}
+.ese-grid .answered,.ese-options button[aria-pressed=true]{color:white;background:#2659d9;border-color:#2659d9}
+.ese-grid .flagged:after{content:"";position:absolute;right:2px;top:2px;background:#f68a24;border:1px solid var(--surface);width:7px;height:7px;border-radius:50%}
+.ese-grid .wrong{background:#ffdfdd;color:#8b251c}
+.ese-grid .dropped{text-decoration:line-through}
+.ese-grid [aria-current]{outline:2px solid var(--blue);outline-offset:1px}
+.ese-grid button:hover,.ese-references button:hover,.ese-options button:hover{border-color:var(--blue)}
+.ese-options{display:grid;grid-template-columns:repeat(4,1fr) auto;gap:9px;margin-top:12px}
+.ese-options button[aria-pressed]{font-size:16px;min-height:43px}
+#ese-controls .ese-tools{margin:12px 0 0}
+#ese-controls p{margin-top:9px;font-size:14px}
+.ese-side h3,.ese-side #ese-answered{margin-bottom:6px}
+.ese-key{background:var(--soft);padding:16px;border-radius:12px;margin-top:16px}
+.ese-key textarea{font-family:monospace;margin-bottom:12px}
+.ese-results h3{margin:22px 0 12px}
+.ese-results .ese-references b{font-size:14px}
+[data-page=practice] .ese-key .btn{margin:4px}
+@media(max-width:980px){.ese-reader-head{top:68px}}
+@media(max-width:780px){
+  .ese-ranking>details>summary{grid-template-columns:34px 1fr auto 14px;gap:8px;padding-inline:0}
+  .ese-ranking .chapter-index{width:33px}
+  .ese-bar{grid-row:2;grid-column:2/4;height:6px}
+  .ese-bar i{height:6px}
+  .ese-title strong{font-size:14px}
+  .ese-title small,.ese-count small{font-size:11px}
+  .ese-desk{grid-template-columns:minmax(0,1fr)}
+  .ese-reader-head{top:64px}
+  .ese-reader-head h2{display:none}
+  .ese-reader-head .eyebrow{margin:0}
+  .ese-row{gap:7px}
+  [data-page=practice] .btn{font-size:13px;padding:7px 10px;min-height:37px}
+  .ese-scan{height:clamp(260px,calc(100dvh - 430px),600px)}
+  .ese-sheet{scroll-margin-top:94px}
+  .ese-desk .panel{padding:11px}
+  .ese-options{gap:5px}
+  .ese-reader-head .ese-row{width:100%}
+  .ese-reader-head .ese-row>:first-child{margin-right:auto}
+  .ese-topics{padding:3px 10px}
+  .ese-papers article{padding:14px}
+  .ese-side .ese-grid{max-height:360px}
+}
+@media(max-width:380px){
+  .ese-papers article .text-link{margin-left:0}
+  .ese-grid button{font-size:12px}
+  .ese-sheet>.ese-tools{font-size:12px;gap:5px}
+  .ese-reader-head{gap:4px}
+  .ese-title small{display:none}
+  #ese-timer{font-size:19px}
+}

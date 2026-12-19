@@ -41,7 +41,8 @@
   <link rel="apple-touch-icon" href="assets/fieldnote-192.png">
   <link rel="preload" as="font" type="font/woff2" href="assets/dm-sans-normal.woff2" crossorigin>
   <link rel="preload" as="image" href="assets/summit.webp">
-  <link rel="stylesheet" href="styles.css?v=20261219-map">
+  <link rel="stylesheet" href="styles.css?v=20261220-ese">
+  <link rel="stylesheet" href="ese/practice.css?v=20261220">
 </head>
 <body>
   <svg aria-hidden="true" width="0" height="0" style="position:absolute" xmlns="http://www.w3.org/2000/svg">
@@ -79,6 +80,7 @@
       <nav class="primary-nav" aria-label="Main navigation">
         <button class="nav-link active" data-page="overview"><svg class="icon" aria-hidden="true"><use href="#layout-grid"/></svg>Overview</button>
         <button class="nav-link" data-page="syllabus" aria-label="Syllabus tracker"><svg class="icon" aria-hidden="true"><use href="#book-open"/></svg><span>Syllabus<span class="long-nav"> tracker</span></span></button>
+        <button class="nav-link" data-page="practice"><svg class="icon" aria-hidden="true"><use href="#file-text"/></svg>Practice</button>
         <button class="nav-link" data-page="wheel" aria-label="Topic roulette"><svg class="icon" aria-hidden="true"><use href="#aperture"/></svg><span><span class="long-nav">Topic </span>roulette</span></button>
         <button class="nav-link" data-page="calendar"><svg class="icon" aria-hidden="true"><use href="#calendar-days"/></svg>Calendar</button>
       </nav>
@@ -157,6 +159,7 @@
   <script src="syllabus.js?v=20261219-map"></script>
   <script src="backend-config.js"></script>
   <script src="supabase/functions/fieldnote-reminders/rules.js?v=20261216"></script>
-  <script src="app.js?v=20261219-map"></script>
+  <script src="ese/practice.js?v=20261220"></script>
+  <script src="app.js?v=20261220-ese"></script>
 </body>
 </html>

@@ -359,6 +359,7 @@
     try{
       await validAccessToken();
       cloudUser=await cloudRequest('/auth/v1/user');
+      if(activePage==='practice')render();
       await checkPushOwner(cloudUser?.id);
       if(!cloudUser?.id)throw new Error('Could not restore your account session.');
       setCloudStatus('Cloud connected','connected');
@@ -391,6 +392,7 @@
       const user=data.user;
       await checkPushOwner(user.id);
       cloudAuth={...data,expiresAt:Date.now()+Number(data.expires_in||3600)*1000};cloudUser=user;storeCloudAuth();
+      if(activePage==='practice')render();
       form.reset();
       updateCloudModal();setCloudStatus('Cloud connected','connected');setCloudMessage('Signed in. Syncing your study data…');
       const synced=await synchronizeCloud();if(synced){closeCloudModal();toast('Cloud sync is connected.');}
@@ -403,6 +405,7 @@
     clearTimeout(cloudSyncTimer);
     cloudSaveVersion++;
     cloudAuth=null;cloudUser=null;cloudSyncReadyUserId='';pendingCloudChoice=null;confirmingCloudReplace=false;storeCloudAuth();setCloudStatus(cloudConfigured()?'Connect to sync':'Local only','');
+    if(activePage==='practice')render();
     updateCloudModal();setCloudMessage('Signed out. This browser copy remains saved locally.');
   }
   async function manualCloudSync() {
@@ -584,6 +587,7 @@
         <div class="eyebrow">Syllabus tracker · ${esc(paper)}</div>
         <h1>${esc(subject)}</h1><p>${esc(course.subtitle)}. Every topic has three separate revision passes.</p>
         <div class="syllabus-source">
+          ${activeCourse==='ese'?'<button class="text-link" data-ese>Past paper priorities &amp; mocks '+icon('arrow-right')+'</button>':''}
           <a href="${esc(course.sourceFile)}" target="_blank" rel="noopener">${icon('file-text')} Official PDF ${icon('arrow-up-right')}</a>
           ${activeCourse!=='ese'?'<a href="GA_GATE2027_Syllabus.pdf" target="_blank" rel="noopener">General Aptitude PDF '+icon('arrow-up-right')+'</a>':''}
           <span>${esc(course.sourcePages)}</span>
@@ -739,6 +743,12 @@
     nav('calendar');
   }
   function calendarLink() {
+    if (location.hash==='#ese' || location.hash==='#ese/mocks') {
+      window.ESEPractice.tab(location.hash.endsWith('mocks')?'mocks':'priorities');
+      nav('practice');
+      history.replaceState(history.state,'',location.pathname+location.search);
+      return true;
+    }
     const match = location.hash.match(/^#calendar(?:\/(\d{4}-\d{2}-\d{2}|reminders))?$/);
     if (!match) return false;
     openCalendarDay(isValidDateKey(match[1]) ? match[1] : dayKey());
@@ -994,6 +1004,8 @@
     });
     content.dataset.page=activePage;
     content.dataset.course=activeCourse;
+    if(activePage==='practice')window.ESEPractice.open(content,cloudUser?.id || 'guest',toast);
+    else window.ESEPractice.leave();
     if(activePage==='overview')renderOverview();
     if(activePage==='syllabus')renderSyllabus();
     if(activePage==='wheel')renderWheel();
@@ -1111,6 +1123,7 @@
   }
 
   content.addEventListener('click',e=>{
+    if(e.target.closest('[data-ese]')){window.ESEPractice.tab('priorities');nav('practice');return;}
     if(e.target.closest('[data-reminders]')){openReminders();return;}
     const notice=e.target.closest('[data-notice-day]');
     if(notice){openCalendarDay(notice.dataset.noticeDay);return;}

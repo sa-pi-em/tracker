@@ -1,0 +1,397 @@
+(() => {
+  'use strict';
+  const labels={gs:'Paper I · General Studies & Engineering Aptitude',ec:'Paper II · Electronics & Telecommunication'};
+  const lengthMs=p=>(p.sub==='gs'?120:180)*60000;
+  const sortByCount=(a,b)=>b.count-a.count || b.years.size-a.years.size || a.name.localeCompare(b.name);
+  function ranked(data,sub,years){
+    const chapters=new Map();
+    const group=(map,id,name)=>{
+      if(!map.has(id))map.set(id,{id,name,count:0,years:new Set(),children:new Map()});
+      return map.get(id);
+    };
+    for(const p of data.papers.filter(p=>p.sub===sub).slice(0,years)){
+      p.tags.forEach((code,i)=>{
+        const [name,topics]=data.topics[code[0]];
+        const chapter=group(chapters,code[0],name);
+        const topic=group(chapter.children,code,topics[code]);
+        for(const item of [chapter,topic]){
+          item.count++;
+          item.years.add(p.year);
+        }
+        if(!topic.children.has(p.id))topic.children.set(p.id,[]);
+        topic.children.get(p.id).push(i+1);
+      });
+    }
+    return [...chapters.values()].sort(sortByCount);
+  }
+  function grade(answers,key){
+    let right=0,wrong=0,skipped=0,dropped=0;
+    answers.forEach((a,i)=>{
+      if(key[i]==='-') dropped++;
+      else if(!a) skipped++;
+      else if(a===key[i]) right++;
+      else wrong++;
+    });
+    return {right,wrong,skipped,dropped,marks:Math.round((6*right-2*wrong)*100/3)/100};
+  }
+  function locate(p,q){
+    const page=p.pages.findIndex(([first,,...ys])=>q>=first && q<first+ys.length);
+    const [first,mid,...ys]=p.pages[page];
+    const y=ys[q-first];
+    const next=ys[q-first+1];
+    return {page:page+1,mid,right:y<0,y:Math.abs(y),otherColumn:y>0 && next<0,
+      height:next && Math.sign(next)===Math.sign(y)?Math.abs(next)-Math.abs(y):0};
+  }
+  if(typeof module!=='undefined' && module.exports){
+    module.exports={ranked,grade,locate,lengthMs};
+    return;
+  }
+
+  let root,notify,data,loading,account,interval;
+  let section='priorities',sub='ec',years=10,mode='chapters';
+  let paper,attempt,q=1,view='library',full=false,returnLink,other=false;
+  const byId=id=>data.papers.find(p=>p.id===id);
+  const storage=p=>'fieldnote-ese-v1:'+account+':'+p.id;
+  function read(p){
+    try{
+      const a=JSON.parse(localStorage.getItem(storage(p)));
+      if(a && Array.isArray(a.answers) && a.answers.length===p.tags.length &&
+        a.answers.every(x=>['','A','B','C','D'].includes(x)) &&
+        Array.isArray(a.flags) && Number.isFinite(a.end) && Number.isInteger(a.q) && a.q>=1 && a.q<=p.tags.length &&
+        (!a.key || (typeof a.key==='string' && a.key.length===p.tags.length && /^[A-D-]+$/.test(a.key))))return a;
+    }catch{}
+    return null;
+  }
+  function save(){
+    try{localStorage.setItem(storage(paper),JSON.stringify(attempt));}
+    catch{notify('Browser storage unavailable. Keep this mock open.');}
+  }
+  const finished=a=>a && (a.done || Date.now()>=a.end);
+  const answered=a=>a.answers.filter(Boolean).length;
+  const topicName=code=>data.topics[code[0]][1][code];
+  const el=selector=>root.querySelector(selector);
+  const btn=(action,text,primary=false)=>`<button class="btn btn-${primary?'primary':'secondary'}" data-do="${action}">${text}</button>`;
+  const tabs=(action,options,selected)=>`<div class="section-switcher">${options.map(([id,name])=>`<button data-do="${action}" data-value="${id}" class="${selected===id?'active':''}" aria-pressed="${selected===id}">${name}</button>`).join('')}</div>`;
+  function library(){
+    clearInterval(interval);
+    view='library';
+    paper=attempt=null;
+    full=false;
+    root.innerHTML=`<section class="page-head kind-ese">
+      <div class="eyebrow">UPSC ESE · Prelims · 2017–2026</div>
+      <h1>Past papers</h1>
+      <p>Explore 2,500 questions across ten years. Find recurring topics or sit a timed mock with the original booklet.</p>
+    </section>
+    <div class="ese-tools">
+      ${tabs('section',[['priorities','Study priorities'],['mocks','Timed mocks']],section)}
+      ${tabs('paper',[['gs','Paper I · GS'],['ec','Paper II · E&T']],sub)}
+    </div>
+    ${section==='priorities'?priorities():mocks()}`;
+  }
+  function priorities(){
+    const list=ranked(data,sub,years);
+    const topics=list.flatMap(c=>[...c.children.values()]).sort(sortByCount);
+    const rows=mode==='topics'?topics:list;
+    const total=list.reduce((n,c)=>n+c.count,0);
+    return `<section class="panel ese-priorities">
+      <div class="panel-heading"><div><h2>${labels[sub]}</h2><p>${total.toLocaleString('en-IN')} questions · ${2027-years}–2026 · Ranked by frequency</p></div>
+        <select id="ese-years" class="select-control" aria-label="Years included">${[10,5,3,1].map(y=>`<option value="${y}" ${y===years?'selected':''}>${y===1?'2026 only':'Last '+y+' years'}</option>`).join('')}</select>
+      </div>
+      <div class="ese-tools">${tabs('mode',[['chapters','Chapters'],['topics','Topics']],mode)}
+        <details class="ese-method"><summary>How priorities work</summary><p>Each question has one estimated primary topic. Higher counts rank first, with ties broken by years represented, then name. Topic boundaries can overlap. These are historical frequencies, not predictions.</p></details>
+      </div>
+      <p class="ese-hint">Expand a row to see its questions. Select a question number to practise without a timer.</p>
+      <div class="ese-ranking">${rows.map((item,index)=>`
+        <details data-rank="${item.id}">
+          <summary><span class="chapter-index">${index+1}</span>
+            <span class="ese-title"><strong>${item.name}</strong>
+              <small>${mode==='topics'?data.topics[item.id[0]][0]:[...item.children.values()].sort(sortByCount)[0].name}</small></span>
+            <span class="ese-bar"><i style="width:${100*item.count/rows[0].count}%"></i></span>
+            <span class="ese-count"><b>${item.count} Q</b><small>${(100*item.count/total).toFixed(1)}% · ${item.years.size}/${years} yr</small></span>
+            <span class="ese-chevron">⌄</span></summary>
+        </details>`).join('')}</div>
+    </section>`;
+  }
+  function expand(e){
+    const card=e.target;
+    if(!card.open || !card.dataset.rank || card.children.length>1)return;
+    const id=card.dataset.rank;
+    const chapter=ranked(data,sub,years).find(c=>c.id===id[0]);
+    const rows=id.length===1?[...chapter.children.values()].sort(sortByCount):[chapter.children.get(id)];
+    card.insertAdjacentHTML('beforeend',`<div class="ese-topics">${rows.map(t=>`
+      <details data-code="${t.id}" ${rows.length===1?'open':''}><summary>${t.name} · ${t.count} Q</summary>
+      ${[...t.children].map(([id,nums])=>`<div class="ese-references"><b>${byId(id).year}</b>
+      ${nums.map(n=>`<button data-do="browse" data-value="${id}" data-number="${n}">Q${n}</button>`).join('')}</div>`).join('')}
+      </details>`).join('')}</div>`);
+  }
+  function mocks(){
+    const gs=sub==='gs';
+    return `<section class="panel">
+      <div class="panel-heading"><div><h2>${labels[sub]}</h2>
+      <p>Series A · ${gs?'100 questions · 2 hours · 200':'150 questions · 3 hours · 300'} marks · +2 correct · −⅔ incorrect · 0 blank</p></div></div>
+      <p class="ese-hint">The timer keeps running if you leave. Your latest attempt per paper stays in this browser only. For self-scored papers, add a Series A key after submission or review your responses ungraded.</p>
+      <div class="ese-papers">${data.papers.filter(p=>p.sub===sub).map(p=>{
+        const a=read(p),done=finished(a),key=p.key||a?.key;
+        const status=!a?'Ready to start':done?(key?grade(a.answers,key).marks+' marks':answered(a)+' answered'):`${answered(a)}/${p.tags.length} answered · In progress`;
+        return `<article data-id="${p.id}"><div><h3>${p.year}</h3>
+          <span class="ese-status ${p.key?'keyed':''}">${p.key?'Auto-scored':'Self-scored'}</span></div>
+          <p>${status}</p><div class="ese-row">${btn('start',!a?'Start mock':done?'Results':'Resume',true)}
+          ${btn('browse','View paper')}${a?'<button class="text-link" data-do="delete">Delete</button>':''}</div></article>`;
+      }).join('')}</div>
+    </section>`;
+  }
+  function finish(){
+    clearInterval(interval);
+    attempt.done=true;
+    save();
+    results();
+  }
+  function tick(){
+    if(view!=='exam')return;
+    const left=Math.ceil((attempt.end-Date.now())/1000);
+    if(left<=0){finish();return;}
+    const timer=el('#ese-timer');
+    timer.textContent=[Math.floor(left/3600),Math.floor(left/60)%60,left%60].map(n=>String(n).padStart(2,'0')).join(':');
+    timer.classList.toggle('urgent',left<=300);
+  }
+  function start(p,retake=false){
+    const saved=retake?null:read(p);
+    if(!saved && !confirm(`${retake?'Replace this result and restart':'Start'} the ${p.year} mock? Your ${lengthMs(p)/3600000}-hour timer will keep running even if you close the page.`))return;
+    paper=p;
+    attempt=saved || {answers:Array(p.tags.length).fill(''),flags:[],q:1,end:Date.now()+lengthMs(p),done:false};
+    q=attempt.q;
+    if(finished(attempt)){finish();return;}
+    save();
+    view='exam';
+    reader();
+    tick();
+    clearInterval(interval);
+    interval=setInterval(tick,1000);
+  }
+  function results(){
+    view='results';
+    full=false;
+    const key=paper.key||attempt.key;
+    const result=key?grade(attempt.answers,key):null;
+    const total=paper.tags.length;
+    const wrong=key?attempt.answers.flatMap((a,i)=>a && key[i]!=='-' && a!==key[i]?[i+1]:[]):[];
+    root.innerHTML=`<section class="panel ese-results">
+      <div class="eyebrow">${paper.year} · ${labels[sub]} · Series A</div>
+      <h1>${result?result.marks+' / '+(total-result.dropped)*2+' marks':'Mock submitted'}</h1>
+      <p>${result?`${result.right} correct · ${result.wrong} incorrect · ${result.skipped} skipped · ${result.dropped} dropped`:`${answered(attempt)} answered · ${total-answered(attempt)} skipped · Ungraded`} · ${attempt.flags.length} flagged</p>
+      <div class="ese-row">${btn('review','Review answers',true)}${btn('back','All mocks')}${btn('retake','Retake')}</div>
+      ${paper.key?`<p>Practice score using <a target="_blank" rel="noopener" href="${paper.source}">UPSC’s archived Series A key ↗</a>.</p>`:`
+      <details class="ese-key" ${key?'':'open'}><summary>${key?'Edit your answer key':'Score with your own answer key'}</summary>
+        <p>No verified key included. Paste ${total} letters in order (A–D). Spaces and line breaks are fine. Use a dash for a dropped question.</p>
+        <textarea class="input" aria-label="Series A answer key" rows="4" maxlength="1000" spellcheck="false">${key||''}</textarea>
+        ${btn('score','Calculate score')}${key?btn('unscore','Remove key'):''}
+      </details>`}
+      ${wrong.length?`<h3>Revisit these topics</h3>${[...new Set(wrong.map(n=>paper.tags[n-1]))].map(tag=>`<div class="ese-references"><b>${topicName(tag)}</b>${wrong.filter(n=>paper.tags[n-1]===tag).map(n=>`<button data-do="review" data-number="${n}">Q${n}</button>`).join('')}</div>`).join('')}`:''}
+      <h3>Answer sheet</h3>${palette()}
+    </section>`;
+    window.scrollTo(0,0);
+  }
+  function palette(){
+    const key=paper.key||attempt?.key;
+    const review=view==='review'||view==='results';
+    return `<div class="ese-grid">${paper.tags.map((_,i)=>{
+      const a=attempt?.answers[i],flag=attempt?.flags.includes(i+1);
+      const state=review && key && key[i]==='-'?'dropped':!a?'blank':review && key?(a===key[i]?'correct':'wrong'):'answered';
+      return `<button data-do="${view==='results'?'review':'jump'}" data-number="${i+1}" class="${state} ${flag?'flagged':''}" aria-label="Question ${i+1}, ${state}${flag?', flagged':''}" ${i+1===q && view!=='results'?'aria-current="true"':''}>${i+1}${review?' · '+(a||'–'):''}</button>`;
+    }).join('')}</div>`;
+  }
+  function reader(){
+    other=false;
+    const exam=view==='exam',review=view==='review';
+    root.innerHTML=`<section class="ese-reader">
+      <div class="ese-tools ese-reader-head">
+        <div><div class="eyebrow">${paper.year} · Paper ${sub==='gs'?'I · GS':'II · E&T'} · Series A</div>
+          <h2>${exam?'Timed mock':review?'Answer review':'Question practice'}</h2></div>
+        <div class="ese-row">${exam?'<b id="ese-timer" role="timer"></b>':''}
+        ${btn('back',exam?'Exit':review?'Results':returnLink?'Priorities':'Papers')}${exam?btn('submit','Submit',true):''}</div>
+      </div>
+      <div class="ese-desk">
+        <div class="panel ese-sheet">
+          <div class="ese-tools"><b id="ese-location"></b><div class="ese-row"><button class="text-link" data-do="column" hidden></button>${btn('zoom',full?'Focus':'Full page')}<a id="ese-open" class="text-link" target="_blank" rel="noopener">Open ↗</a></div></div>
+          <div class="ese-scan"><img alt=""></div>
+          <div id="ese-controls"></div>
+        </div>
+        <aside class="panel ese-side">
+          <h3>Questions</h3><p id="ese-answered"></p>
+          <p class="ese-hint">${exam?'Blue marks answers. A dot marks a flag.':review?'Select a number to compare your response.':'Select a number to jump to the scan.'}</p>
+          <div id="ese-palette"></div>
+          <a class="text-link" href="ese/${paper.id}/0.webp" target="_blank" rel="noopener">Booklet instructions ↗</a>
+        </aside>
+      </div>
+    </section>`;
+    showQuestion();
+    window.scrollTo(0,0);
+  }
+  function showQuestion(){
+    const loc=locate(paper,q);
+    const src='ese/'+paper.id+'/'+loc.page+'.webp';
+    el('#ese-location').textContent='Q'+q+' of '+paper.tags.length+' · Page '+(loc.page+1);
+    const img=el('.ese-scan img'),box=img.parentElement;
+    el('#ese-open').href=src;
+    const column=el('[data-do="column"]');
+    column.hidden=full || !loc.otherColumn;
+    column.textContent=other?'← Left column':'Right column →';
+    img.alt='Original page '+(loc.page+1)+', question '+q+' in the '+(loc.right?'right':'left')+' column';
+    function position(){
+      const right=loc.right||other;
+      const left=full||!right?0:loc.mid;
+      const width=full?1500:right?1500-left:loc.mid;
+      // Centre the selected column, keeping diagrams available in full-page mode.
+      const height=loc.height || img.naturalHeight-loc.y;
+      const fit=1500*box.clientHeight/((height+60)*box.clientWidth);
+      const ratio=full?1:Math.min(1500/width,Math.max(1,820/box.clientWidth,fit));
+      img.style.width=100*ratio+'%';
+      img.style.marginLeft=100*(.5-ratio*(left+width/2)/1500)+'%';
+      img.style.clipPath=full?'none':`inset(0 ${(1500-left-width)/15}% 0 ${left/15}%)`;
+      const scale=img.clientWidth/1500;
+      box.scrollLeft=0;
+      box.scrollTop=full||other?0:Math.max(0,(loc.y-58)*scale);
+    }
+    img.onload=position;
+    img.onerror=()=>notify('Could not load the scan. Check your connection and retry.');
+    if(img.getAttribute('src')!==src)img.src=src;
+    else if(!img.naturalWidth)img.src=src;
+    if(img.complete)position();
+    el('[data-do="zoom"]').textContent=full?'Focus':'Full page';
+    controls();
+    el('#ese-palette').innerHTML=palette();
+    const grid=el('.ese-grid'),chosen=grid.querySelector('[aria-current]');
+    if(chosen)grid.scrollTop=chosen.offsetTop-grid.clientHeight/2;
+  }
+  function controls(){
+    const exam=view==='exam',review=view==='review';
+    const actual=attempt?.answers[q-1],key=paper.key||attempt?.key;
+    const flag=attempt?.flags.includes(q);
+    const tag=paper.tags[q-1];
+    el('#ese-answered').textContent=attempt?`${answered(attempt)} answered · ${attempt.flags.length} flagged`:'Untimed · '+paper.tags.length+' questions';
+    el('#ese-controls').innerHTML=`
+      ${exam?`<div class="ese-options">${['A','B','C','D'].map(a=>`<button data-do="answer" data-value="${a}" aria-label="Answer ${a}" aria-pressed="${a===actual}">${a}</button>`).join('')}${btn('clear','Clear')}</div>`:''}
+      ${review?`<p>Your answer <b>${actual||'Blank'}</b> · ${!key?'Ungraded':key[q-1]==='-'?'Dropped':'Key <b>'+key[q-1]+'</b>'}${flag?' · Flagged':''}</p>`:''}
+      ${!exam?`<p>${data.topics[tag[0]][0]} · <b>${topicName(tag)}</b></p>`:''}
+      <div class="ese-tools">
+        <button class="btn btn-secondary" data-do="prev" ${q===1?'disabled':''}>Previous</button>
+        ${exam?btn('flag',flag?'Unflag':'Flag'):''}
+        ${q<paper.tags.length?btn('next','Next →',true):exam?btn('submit','Submit',true):btn('back','Done',true)}
+      </div>`;
+  }
+  function go(n){
+    q=n;other=false;
+    if(view==='exam'){attempt.q=q;save();}
+    showQuestion();
+    if(innerWidth<=780)el('.ese-sheet').scrollIntoView({block:'start'});
+  }
+  function click(e){
+    const target=e.target.closest('[data-do]');
+    if(!target || !root)return;
+    if(view==='exam' && finished(attempt)){finish();return;}
+    const {do:action,value,number}=target.dataset;
+    const p=byId(target.closest('[data-id]')?.dataset.id||value);
+    switch(action){
+      case 'paper':sub=value;library();break;
+      case 'section':section=value;library();break;
+      case 'mode':mode=value;library();break;
+      case 'browse':
+        returnLink=target.closest('[data-code]')?{code:target.closest('[data-code]').dataset.code,rank:target.closest('[data-rank]').dataset.rank,top:window.scrollY}:null;
+        paper=p;attempt=null;q=Number(number)||1;view='browse';reader();break;
+      case 'delete':
+        if(confirm('Delete this browser’s latest attempt for '+p.year+'?')){
+          try{localStorage.removeItem(storage(p));library();}catch{notify('Could not delete this attempt.');}
+        }
+        break;
+      case 'start':start(p);break;
+      case 'retake':start(paper,true);break;
+      case 'back':{
+        if(view==='review'){results();break;}
+        const link=view==='browse' && returnLink;
+        library();
+        if(link){
+          const card=el('[data-rank="'+link.rank+'"]');
+          card.open=true;
+          expand({target:card});
+          el('[data-code="'+link.code+'"]').open=true;
+        }
+        window.scrollTo(0,link?link.top:0);
+        break;
+      }
+      case 'review':q=Number(number)||1;view='review';reader();break;
+      case 'zoom':other=false;full=!full;showQuestion();break;
+      case 'column':other=!other;showQuestion();break;
+      case 'jump':go(Number(number));break;
+      case 'prev':go(q-1);break;
+      case 'next':go(q+1);break;
+      case 'answer':case 'clear':case 'flag':{
+        if(view!=='exam')break;
+        if(action==='flag'){
+          attempt.flags=attempt.flags.includes(q)?attempt.flags.filter(n=>n!==q):[...attempt.flags,q];
+        }else attempt.answers[q-1]=value||'';
+        save();
+        const grid=el('.ese-grid'),top=grid.scrollTop;
+        controls();
+        el('#ese-palette').innerHTML=palette();
+        el('.ese-grid').scrollTop=top;
+        break;
+      }
+      case 'submit':
+        if(confirm(`Submit now? ${answered(attempt)} answered, ${attempt.answers.length-answered(attempt)} blank, ${attempt.flags.length} flagged. Answers will be locked.`))finish();
+        else tick();
+        break;
+      case 'score':{
+        const key=el('textarea').value.replace(/\s/g,'').toUpperCase();
+        if(!/^[A-D-]+$/.test(key) || key.length!==paper.tags.length || !/[A-D]/.test(key)){
+          notify('Enter exactly '+paper.tags.length+' answers using A–D or a dash.');return;
+        }
+        attempt.key=key;save();results();break;
+      }
+      case 'unscore':delete attempt.key;save();results();break;
+    }
+  }
+  function change(e){
+    if(e.target.id==='ese-years'){years=Number(e.target.value);library();}
+  }
+  function leave(){
+    clearInterval(interval);
+    if(root){
+      root.removeEventListener('click',click);
+      root.removeEventListener('toggle',expand,true);
+      root.removeEventListener('change',change);
+      root=null;
+    }
+    attempt=paper=returnLink=null;
+    view='library';
+  }
+  function tab(next){
+    leave();
+    section=next;
+  }
+  async function open(container,user,toast){
+    if(root && account===user && data)return;
+    leave();
+    root=container;account=user;notify=toast;
+    if(!data){
+      root.innerHTML='<p role="status">Loading the ESE paper index…</p>';
+      if(!loading)loading=new Promise((resolve,reject)=>{
+        const script=document.createElement('script');
+        script.src='ese/data.js?v=20261220';
+        script.onload=()=>resolve(window.ESE_DATA);
+        script.onerror=reject;
+        document.head.append(script);
+      });
+      try{data=await loading;}catch{
+        loading=null;
+        if(root)root.innerHTML='<p>Could not load the index. Reopen Practice to retry.</p>';
+        return;
+      }
+      if(!root || user!==account)return;
+    }
+    root.addEventListener('click',click);
+    root.addEventListener('toggle',expand,true);
+    root.addEventListener('change',change);
+    library();
+  }
+  window.ESEPractice={open,leave,tab};
+})();

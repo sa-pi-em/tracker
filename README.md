@@ -20,6 +20,16 @@ IIT Madras marks the GATE timetable as tentative. Check your admit card for your
 - The browser saves progress, wheel topics and calendar events locally. Choose **Connect** for optional [Supabase sync](BACKEND_SETUP.md).
 - **Export backup** saves checkmarks, wheel topics and calendar events for all courses. **Import** accepts earlier backups and skips retired fields. Existing downloaded files stay as they were.
 
+## ESE past papers
+
+Open [Study priorities](https://sa-pi-em.github.io/tracker/#ese) or [Timed mocks](https://sa-pi-em.github.io/tracker/#ese/mocks). The 2017–2026 Series A question pages and covers come from the supplied UPSC booklets. Blank work pages are omitted. Full page shows the original two-column layout, including shared instructions. The scans load on demand.
+
+The priority list uses one estimated primary topic for each question, based on the scanned text and manual categorization. Boundaries between subjects are approximate. The year filter counts the most recent papers in each series. Open a chapter and topic for the individual question references.
+
+Paper I has 100 questions in 120 minutes. Paper II has 150 questions in 180 minutes. Leaving the page keeps the deadline running. Only the latest attempt per paper is saved in this browser, separately for guests and each signed-in account. Attempts and any personal answer keys are excluded from cloud sync and tracker backups. Delete an attempt from Timed mocks to clear it.
+
+Where an archived UPSC key was verified, the results link to that Series A source. Other mocks support response review and optional scoring with a supplied key. Use A–D in question order and a dash for dropped items. Practice scores award 2 marks for a correct answer and deduct 2/3 for an incorrect one. Blank and dropped items score zero.
+
 ## Event reminders
 
 Open [Calendar → Reminders](https://sa-pi-em.github.io/tracker/#calendar/reminders). Overview and Calendar show encouragement for today and tomorrow by default. You can use these reminders without an account.
