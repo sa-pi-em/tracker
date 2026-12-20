@@ -92,12 +92,13 @@
   const gate=()=>sub==='ge'||sub==='da';
   const count=()=>sub==='ge'?8:sub==='da'?3:10;
   function library(){
+    root.dataset.exam=sub==='ge'?'gate':sub==='da'?'da':'ese';
     data=gate()?window.GATE_DATA:window.ESE_DATA;
     clearInterval(interval);
     view='library';
     paper=attempt=null;
     full=false;
-    root.innerHTML=`<section class="page-head kind-ese">
+    root.innerHTML=`<section class="page-head kind-${root.dataset.exam}">
       <div class="eyebrow">GATE & UPSC ESE · 2017–2026</div>
       <h1>Past papers</h1>
       <p>Explore 3,215 questions across 31 papers. Find recurring topics or sit a timed mock with the original booklet.</p>
@@ -438,12 +439,17 @@
       root.removeEventListener('click',click);
       root.removeEventListener('toggle',expand,true);
       root.removeEventListener('change',change);root.removeEventListener('input',input);
+      delete root.dataset.exam;
       root=null;
     }
     attempt=paper=returnLink=null;
     view='library';
   }
-  function tab(next){
+  function tab(next,course){
+    if(course){
+      sub=course==='gate'?'ge':course==='da'?'da':'ec';
+      years=count();
+    }
     leave();
     section=next;
   }

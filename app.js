@@ -517,7 +517,7 @@
   function renderOverview() {
     content.innerHTML=`
       <div id="overview-reminders" aria-live="polite">${overviewNotices()}</div>
-      <section class="hero-card">
+      <div class="launch"><section class="hero-card">
         <div class="hero-copy">
           <div class="hero-date">${icon('calendar-days')}<span id="today-label">${todayLabel()}</span></div>
           <h1>Build the signal.<br><em>Trust the repetition.</em></h1>
@@ -525,6 +525,11 @@
           <button class="btn btn-primary" data-go="syllabus">${icon('book-open')}Open syllabus tracker ${icon('arrow-right')}</button>
         </div>
       </section>
+      <section class="quick-grid">
+        <button class="quick-card" data-go="practice"><span class="quick-icon">${icon('file-text')}</span><span><strong>Past papers</strong><span>Explore priorities and timed mocks.</span></span>${icon('arrow-up-right')}</button>
+        <button class="quick-card" data-go="wheel"><span class="quick-icon">${icon('aperture')}</span><span><strong>Pick your next topic</strong><span>Spin the wheel to choose what to revise.</span></span>${icon('arrow-up-right')}</button>
+        <button class="quick-card" data-go="calendar"><span class="quick-icon">${icon('calendar-days')}</span><span><strong>Open calendar</strong><span>See upcoming events and deadlines.</span></span>${icon('arrow-up-right')}</button>
+      </section></div>
       <section class="countdown-section">
         <div class="countdown-heading">
           <h2>Exam countdowns</h2>
@@ -532,10 +537,6 @@
         </div>
         <div class="countdown-grid">${examIds.map(examCard).join('')}</div>
         <p class="time-note">Each clock counts down to the next listed start in IST. Check your admit card for your GATE shift.</p>
-      </section>
-      <section class="quick-grid">
-        <button class="quick-card" data-go="wheel"><span class="quick-icon">${icon('aperture')}</span><span><strong>Pick your next topic</strong><span>Spin the wheel to choose what to revise.</span></span>${icon('arrow-up-right')}</button>
-        <button class="quick-card" data-go="calendar"><span class="quick-icon">${icon('calendar-days')}</span><span><strong>Open calendar</strong><span>See the next seven days and add exams, interviews or deadlines.</span></span>${icon('arrow-up-right')}</button>
       </section>`;
   }
   function renderSummaryLevels(courseId, stats) {
@@ -587,13 +588,13 @@
         <div class="eyebrow">Syllabus tracker · ${esc(paper)}</div>
         <h1>${esc(subject)}</h1><p>${esc(course.subtitle)}. Every topic has three separate revision passes.</p>
         <div class="syllabus-source">
-          ${activeCourse==='ese'?'<button class="text-link" data-ese>Past paper priorities &amp; mocks '+icon('arrow-right')+'</button>':''}
+          <button class="text-link" data-ese>Past paper priorities &amp; mocks ${icon('arrow-right')}</button>
           <a href="${esc(course.sourceFile)}" target="_blank" rel="noopener">${icon('file-text')} Official PDF ${icon('arrow-up-right')}</a>
           ${activeCourse!=='ese'?'<a href="GA_GATE2027_Syllabus.pdf" target="_blank" rel="noopener">General Aptitude PDF '+icon('arrow-up-right')+'</a>':''}
           <span>${esc(course.sourcePages)}</span>
         </div>
       </section>
-      ${renderSummaryLevels(activeCourse,stats)}
+      <div class="course-layout"><aside class="revision"><h2>Revision passes</h2>${renderSummaryLevels(activeCourse,stats)}</aside>
       <section class="chapters">
         <div class="panel-heading"><div><h2>Chapter progress</h2><p>Each bar shows the percentage of topics checked at that level.</p></div>
           <label class="search-box">${icon('search')}<input id="syllabus-search" placeholder="Search topics…" aria-label="Search topics"></label>
@@ -601,7 +602,7 @@
         <div class="filters"><div class="section-switcher" id="syllabus-filters"><button class="active" data-filter="All sections">All sections</button>${course.groups.map(g=>`<button data-filter="${esc(g)}">${esc(g)}</button>`).join('')}</div><span>${stats.count} topics · 3 levels</span></div>
         <div class="chapter-list" id="chapter-list">${course.chapters.map((chapter,i)=>renderChapter(chapter,activeCourse,stats,i,i===0)).join('')}</div>
         <div class="no-results" id="no-results" hidden>No topics match that search.</div>
-      </section>`;
+      </section></div>`;
   }
   const comparisons = [
     ['All overlaps', []], ['All three', ['gate','da','ese']],
@@ -1123,7 +1124,7 @@
   }
 
   content.addEventListener('click',e=>{
-    if(e.target.closest('[data-ese]')){window.ESEPractice.tab('priorities');nav('practice');return;}
+    if(e.target.closest('[data-ese]')){window.ESEPractice.tab('priorities',activeCourse);nav('practice');return;}
     if(e.target.closest('[data-reminders]')){openReminders();return;}
     const notice=e.target.closest('[data-notice-day]');
     if(notice){openCalendarDay(notice.dataset.noticeDay);return;}
