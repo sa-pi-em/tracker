@@ -103,9 +103,13 @@
       <h1>Past papers</h1>
       <p>Explore 3,215 questions across 31 papers. Find recurring topics or sit a timed mock with the original booklet.</p>
     </section>
-    <div class="ese-tools">
-      ${tabs('section',[['priorities','Study priorities'],['mocks','Timed mocks']],section)}
-      ${tabs('paper',[['ge','GATE EC'],['da','GATE DA'],['gs','ESE GS'],['ec','ESE E&T']],sub)}
+    <div class="ese-tools practice-picker">
+      <section aria-labelledby="practice-mode"><h2 id="practice-mode">Practice mode</h2>
+        ${tabs('section',[['priorities','Study priorities'],['mocks','Timed mocks']],section)}
+      </section>
+      <section aria-labelledby="practice-exam"><h2 id="practice-exam">Select exam</h2>
+        ${tabs('paper',[['ge','GATE EC'],['da','GATE DA'],['gs','ESE GS'],['ec','ESE E&T']],sub)}
+      </section>
     </div>
     ${section==='priorities'?priorities():mocks()}`;
   }
