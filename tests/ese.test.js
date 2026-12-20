@@ -124,3 +124,19 @@ test('2023–25 GS exclusions and alternative answers',()=>{
     if(year===2025)assert.equal(solutionNumber(p.provisional,34),94);
   }
 });
+
+test('Every ESE mock compares independent AI and reference scores',()=>{
+  const {comparison}=require('../ese/practice.js');
+  for(const p of data.papers){
+    assert.match(p.ai,/^[ABCD-]+$/);
+    assert.equal(p.ai.length,p.tags.length);
+    const blank=Array(p.tags.length).fill('');
+    const {score,differences}=comparison(blank,undefined,p.ai);
+    assert.equal(score.marks,0);
+    assert.deepEqual(differences,[]);
+    assert.equal(score.skipped+score.dropped,p.tags.length);
+  }
+  const result=comparison(['B','A','D','C'],['B/D','C','-','A'],'DAB-');
+  assert.deepEqual(result.differences,[2]);
+  assert.equal(result.score.marks,0.67);
+});

@@ -60,7 +60,7 @@
       height:next && Math.sign(next)===Math.sign(y)?Math.abs(next)-Math.abs(y):0};
   }
   if(typeof module!=='undefined' && module.exports){
-    module.exports={ranked,grade,locate,lengthMs,scoringKey,solutionNumber};
+    module.exports={comparison,ranked,grade,locate,lengthMs,scoringKey,solutionNumber};
     return;
   }
 
@@ -149,10 +149,10 @@
     return `<section class="panel">
       <div class="panel-heading"><div><h2>${labels[sub]}</h2>
       <p>${gate()?'65 questions · 3 hours · 100 marks · MCQ −⅓ of question marks for wrong answers · No penalty for MSQ or NAT · MTA gives full marks':'Series A · '+(gs?'100 questions · 2 hours · 200':'150 questions · 3 hours · 300')+' marks · +2 correct · −⅔ incorrect · 0 blank'}</p></div></div>
-      <p class="ese-hint">The timer keeps running if you leave. Your latest attempt per paper stays in this browser only. ${gate()?'Select all correct options for MSQ. Use a decimal point for NAT.':'For self-scored papers, add a Series A key after submission or review your responses ungraded.'}</p>
+      <p class="ese-hint">The timer keeps running if you leave. Your latest attempt per paper stays in this browser only. ${gate()?'Select all correct options for MSQ. Use a decimal point for NAT.':'After submission, compare your AI score with the available reference key or add your own.'}</p>
       <div class="ese-papers">${data.papers.filter(p=>p.sub===sub).map(p=>{
         const a=read(p),done=finished(a),key=scoringKey(p,a);
-        const label=p.keys||p.key?'Auto-scored':a?.key?'Your key':p.provisional?'Provisional · '+(p.provisional.provider||'MADE EASY'):'Self-scored';
+        const label=p.keys||p.key?'Auto-scored':a?.key?'Your key':p.provisional?'Provisional · '+(p.provisional.provider||'MADE EASY'):p.ai?'AI estimate':'Self-scored';
         const status=!a?'Ready to start':done?(key?grade(a.answers,key).marks+' marks':answered(a)+' answered'):`${answered(a)}/${p.tags.length} answered · In progress`;
         return `<article data-id="${p.id}"><div><h3>${p.year}</h3>
           <span class="ese-status ${p.key?'keyed':''}">${label}</span></div>
@@ -189,6 +189,28 @@
     clearInterval(interval);
     interval=setInterval(tick,1000);
   }
+  function comparison(answers,key,ai){
+    const differences=[];
+    if(key)for(let i=0;i<ai.length;i++){
+      if(ai[i]!=='-' && key[i]!=='-' && !matches(ai[i],key[i]))differences.push(i+1);
+    }
+    return {score:grade(answers,ai),differences};
+  }
+  function scorecards(key,result){
+    const {score,differences}=comparison(attempt.answers,key,paper.ai);
+    const source=paper.key?'UPSC':attempt.key?'Your key':paper.provisional?.provider||'MADE EASY';
+    const card=(label,r)=>`<article><h3>${label}</h3>${r?`
+      <h2>${r.marks} / ${2*(paper.ai.length-r.dropped)} marks</h2>
+      <p>${r.right} correct · ${r.wrong} incorrect · ${r.skipped} skipped · ${r.dropped} unscored</p>`:
+      '<p>No reference key available. Add a Series A key below to compare scores.</p>'}</article>`;
+    return `<h1>Mock results</h1>
+      <div class="ese-papers">${card(result?source+' score':'Reference score',result)}${card('AI score · Estimate',score)}</div>
+      <p>${attempt.flags.length} flagged · AI answers may be wrong. Check differences against UPSC’s final key. Unscored questions carry no penalty.</p>
+      ${differences.length?`<details class="ese-key"><summary>Keys disagree on ${differences.length} questions</summary>
+      <div class="ese-references">${differences.map(n=>`<button data-do="review" data-number="${n}">Q${n} · ${key[n-1]} vs AI ${paper.ai[n-1]}</button>`).join('')}</div></details>`:''}
+      <details class="ese-key"><summary>AI answer key · Series A</summary>
+      <div class="ese-references">${[...paper.ai].map((v,i)=>`<button data-do="review" data-number="${i+1}">Q${i+1} · ${v==='-'?'Unscored':v}</button>`).join('')}</div></details>`;
+  }
   function results(){
     view='results';
     full=false;
@@ -196,11 +218,12 @@
     const ref=!attempt.key && paper.provisional;
     const result=key?grade(attempt.answers,key):null;
     const total=paper.tags.length;
-    const wrong=key?attempt.answers.flatMap((a,i)=>a && key[i]!=='-' && !matches(a,key[i])?[i+1]:[]):[];
+    const active=key||paper.ai;
+    const wrong=active?attempt.answers.flatMap((a,i)=>a && active[i]!=='-' && !matches(a,active[i])?[i+1]:[]):[];
     root.innerHTML=`<section class="panel ese-results">
       <div class="eyebrow">${paper.year} · ${labels[sub]}${gate()?'':' · Series A'}</div>
-      <h1>${result?result.marks+' / '+(paper.keys?100:(total-result.dropped)*2)+' marks':'Mock submitted'}</h1>
-      <p>${result?`${result.right} correct · ${result.wrong} incorrect · ${result.skipped} skipped · ${result.dropped} ${ref?'unscored':'dropped'}`:`${answered(attempt)} answered · ${total-answered(attempt)} skipped · Ungraded`} · ${attempt.flags.length} flagged</p>
+      ${paper.ai?scorecards(key,result):`<h1>${result?result.marks+' / '+(paper.keys?100:(total-result.dropped)*2)+' marks':'Mock submitted'}</h1>
+      <p>${result?`${result.right} correct · ${result.wrong} incorrect · ${result.skipped} skipped · ${result.dropped} ${ref?'unscored':'dropped'}`:`${answered(attempt)} answered · ${total-answered(attempt)} skipped · Ungraded`} · ${attempt.flags.length} flagged</p>`}
       ${ref?`<p><b>Provisional score</b> using ${ref.provider||'MADE EASY'} Set ${ref.set}, matched to Series A. UPSC’s final key may differ.
         ${[...key].flatMap((v,i)=>v==='-'?['Q'+(i+1)]:[]).join(' and ')} excluded. ${ref.provider?'Q24 accepts B or D.':''}
         ${Object.entries(ref.notes||{}).map(([n,note])=>'Q'+n+' · '+note).join(' ')}</p>`:''}
@@ -212,12 +235,12 @@
         ${btn('score','Calculate score')}${attempt.key?btn('unscore',paper.provisional?'Restore provisional key':'Remove key'):''}
       </details>`}
       ${wrong.length?`<h3>Revisit these topics</h3>${[...new Set(wrong.map(n=>paper.tags[n-1]))].map(tag=>`<div class="ese-references"><b>${topicName(tag)}</b>${wrong.filter(n=>paper.tags[n-1]===tag).map(n=>`<button data-do="review" data-number="${n}">Q${n}</button>`).join('')}</div>`).join('')}`:''}
-      <h3>Answer sheet</h3>${palette()}
+      <h3>Answer sheet${paper.ai?(key?' · Reference key':' · AI estimate'):''}</h3>${palette()}
     </section>`;
     window.scrollTo(0,0);
   }
   function palette(){
-    const key=scoringKey(paper,attempt);
+    const key=scoringKey(paper,attempt)||paper.ai;
     const review=view==='review'||view==='results';
     return `<div class="ese-grid">${paper.tags.map((_,i)=>{
       const a=attempt?.answers[i],flag=attempt?.flags.includes(i+1);
@@ -311,7 +334,7 @@
     const display=item?item[1].replaceAll('|',' or ').replaceAll(':',' to '):key?.[q-1];
     el('#ese-controls').innerHTML=`
       ${exam && numeric?`<label>Numerical answer <input class="input" id="gate-num" maxlength="30" value="${actual}" placeholder="Enter a number"></label>${btn('clear','Clear')}`:exam?`<div class="ese-options">${['A','B','C','D'].map(a=>`<button data-do="answer" data-value="${a}" aria-label="Answer ${a}" aria-pressed="${actual.includes(a)}">${a}</button>`).join('')}${btn('clear','Clear')}</div>`:''}
-      ${review?`<p>Your answer <b>${actual||'Blank'}</b> · ${!key?'Ungraded':key[q-1]==='-'?(ref?'Unscored':'Dropped'):'Key <b>'+display+'</b>'}${flag?' · Flagged':''}</p>`:''}
+      ${review?`<p>Your answer <b>${actual||'Blank'}</b> · ${!key?'No reference key':key[q-1]==='-'?(ref?'Unscored':'Dropped'):'Key <b>'+display+'</b>'}${paper.ai?' · AI estimate <b>'+(paper.ai[q-1]==='-'?'Unscored':paper.ai[q-1])+'</b>':''}${flag?' · Flagged':''}</p>`:''}
       ${ref?`<p>Provisional · ${ref.provider||'MADE EASY'} Set ${ref.set} · Q${solutionNumber(ref,q)} · PDF p. ${ref.pages[q-1]}${ref.notes?.[q]?'<br>'+ref.notes[q]:''}</p>`:''}
       ${!exam?`<p>${data.topics[tag[0]][0]} · <b>${topicName(tag)}</b></p>`:''}
       <div class="ese-tools">
@@ -432,7 +455,7 @@
       root.innerHTML='<p role="status">Loading the ESE paper index…</p>';
       if(!loading)loading=new Promise((resolve,reject)=>{
         const script=document.createElement('script');
-        script.src='ese/data.js?v=20261220-gs';
+        script.src='ese/data.js?v=20261220-ai';
         script.onload=()=>resolve(window.ESE_DATA);
         script.onerror=reject;
         document.head.append(script);
