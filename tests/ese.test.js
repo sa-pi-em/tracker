@@ -106,3 +106,21 @@ test('GATE accepts alternatives, gives MTA and penalizes only MCQ errors',()=>{
   assert.equal(grade(['A','ACD','-4',''],keys).marks,4.33);
   assert.equal(grade(['','A','5',''],keys).marks,1);
 });
+
+test('2023–25 GS exclusions and alternative answers',()=>{
+  for(const [year,excluded] of [[2023,78],[2024,44],[2025,34]]){
+    const p=data.papers.find(p=>p.id===year+'-gs');
+    const key=scoringKey(p);
+    assert.equal(key.length,100);
+    assert.equal(key[excluded-1],'-');
+    const answers=[...key].map(x=>x[0]);
+    assert.equal(grade(answers,key).marks,198);
+    if(year===2024){
+      for(const [value,marks] of [['B',198],['D',198],['A',195.33],['',196]]){
+        answers[23]=value;
+        assert.equal(grade(answers,key).marks,marks);
+      }
+    }
+    if(year===2025)assert.equal(solutionNumber(p.provisional,34),94);
+  }
+});

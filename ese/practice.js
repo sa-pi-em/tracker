@@ -25,7 +25,7 @@
     return [...chapters.values()].sort(sortByCount);
   }
   function matches(a,item){
-    if(typeof item==='string')return a===item;
+    if(typeof item==='string')return !!a && item.split('/').includes(a);
     const [type,key]=item;
     if(key==='MTA')return true;
     return key.split('|').some(option=>{
@@ -40,9 +40,9 @@
     let right=0,wrong=0,skipped=0,dropped=0;
     answers.forEach((a,i)=>{
       if(key[i]==='-') dropped++;
-      else if(matches(a,key[i])){right++;points+=3*(key[i][2]||2);}
+      else if(matches(a,key[i])){right++;points+=3*(typeof key[i]==='string'?2:key[i][2]);}
       else if(!a) skipped++;
-      else {wrong++;if(typeof key[i]==='string'||key[i][0]==='MCQ')points-=key[i][2]||2;}
+      else {wrong++;if(typeof key[i]==='string'||key[i][0]==='MCQ')points-=typeof key[i]==='string'?2:key[i][2];}
     });
     return {right,wrong,skipped,dropped,marks:Math.round(points*100/3)/100};
   }
@@ -152,7 +152,7 @@
       <p class="ese-hint">The timer keeps running if you leave. Your latest attempt per paper stays in this browser only. ${gate()?'Select all correct options for MSQ. Use a decimal point for NAT.':'For self-scored papers, add a Series A key after submission or review your responses ungraded.'}</p>
       <div class="ese-papers">${data.papers.filter(p=>p.sub===sub).map(p=>{
         const a=read(p),done=finished(a),key=scoringKey(p,a);
-        const label=p.keys||p.key?'Auto-scored':a?.key?'Your key':p.provisional?'Provisional · MADE EASY':'Self-scored';
+        const label=p.keys||p.key?'Auto-scored':a?.key?'Your key':p.provisional?'Provisional · '+(p.provisional.provider||'MADE EASY'):'Self-scored';
         const status=!a?'Ready to start':done?(key?grade(a.answers,key).marks+' marks':answered(a)+' answered'):`${answered(a)}/${p.tags.length} answered · In progress`;
         return `<article data-id="${p.id}"><div><h3>${p.year}</h3>
           <span class="ese-status ${p.key?'keyed':''}">${label}</span></div>
@@ -201,8 +201,8 @@
       <div class="eyebrow">${paper.year} · ${labels[sub]}${gate()?'':' · Series A'}</div>
       <h1>${result?result.marks+' / '+(paper.keys?100:(total-result.dropped)*2)+' marks':'Mock submitted'}</h1>
       <p>${result?`${result.right} correct · ${result.wrong} incorrect · ${result.skipped} skipped · ${result.dropped} ${ref?'unscored':'dropped'}`:`${answered(attempt)} answered · ${total-answered(attempt)} skipped · Ungraded`} · ${attempt.flags.length} flagged</p>
-      ${ref?`<p><b>Provisional score</b> using MADE EASY Set ${ref.set}, matched to Series A. UPSC’s final key may differ.
-        ${[...key].flatMap((v,i)=>v==='-'?['Q'+(i+1)]:[]).join(' and ')} excluded because the solution gives no answer.
+      ${ref?`<p><b>Provisional score</b> using ${ref.provider||'MADE EASY'} Set ${ref.set}, matched to Series A. UPSC’s final key may differ.
+        ${[...key].flatMap((v,i)=>v==='-'?['Q'+(i+1)]:[]).join(' and ')} excluded. ${ref.provider?'Q24 accepts B or D.':''}
         ${Object.entries(ref.notes||{}).map(([n,note])=>'Q'+n+' · '+note).join(' ')}</p>`:''}
       <div class="ese-row">${btn('review','Review answers',true)}${btn('back','All mocks')}${btn('retake','Retake')}</div>
       ${paper.keys?'<p>Scored with the supplied GATE key. Marks for all count as correct.</p>':paper.key?`<p>Practice score using <a target="_blank" rel="noopener" href="${paper.source}">UPSC’s archived Series A key ↗</a>.</p>`:`
@@ -312,7 +312,7 @@
     el('#ese-controls').innerHTML=`
       ${exam && numeric?`<label>Numerical answer <input class="input" id="gate-num" maxlength="30" value="${actual}" placeholder="Enter a number"></label>${btn('clear','Clear')}`:exam?`<div class="ese-options">${['A','B','C','D'].map(a=>`<button data-do="answer" data-value="${a}" aria-label="Answer ${a}" aria-pressed="${actual.includes(a)}">${a}</button>`).join('')}${btn('clear','Clear')}</div>`:''}
       ${review?`<p>Your answer <b>${actual||'Blank'}</b> · ${!key?'Ungraded':key[q-1]==='-'?(ref?'Unscored':'Dropped'):'Key <b>'+display+'</b>'}${flag?' · Flagged':''}</p>`:''}
-      ${ref?`<p>Provisional · MADE EASY Set ${ref.set} · Q${solutionNumber(ref,q)} · PDF p. ${ref.pages[q-1]}${ref.notes?.[q]?'<br>'+ref.notes[q]:''}</p>`:''}
+      ${ref?`<p>Provisional · ${ref.provider||'MADE EASY'} Set ${ref.set} · Q${solutionNumber(ref,q)} · PDF p. ${ref.pages[q-1]}${ref.notes?.[q]?'<br>'+ref.notes[q]:''}</p>`:''}
       ${!exam?`<p>${data.topics[tag[0]][0]} · <b>${topicName(tag)}</b></p>`:''}
       <div class="ese-tools">
         <button class="btn btn-secondary" data-do="prev" ${q===1?'disabled':''}>Previous</button>
@@ -432,7 +432,7 @@
       root.innerHTML='<p role="status">Loading the ESE paper index…</p>';
       if(!loading)loading=new Promise((resolve,reject)=>{
         const script=document.createElement('script');
-        script.src='ese/data.js?v=20261220-me';
+        script.src='ese/data.js?v=20261220-gs';
         script.onload=()=>resolve(window.ESE_DATA);
         script.onerror=reject;
         document.head.append(script);
