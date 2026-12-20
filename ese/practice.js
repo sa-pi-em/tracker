@@ -1,6 +1,6 @@
 (() => {
   'use strict';
-  const labels={gs:'Paper I · General Studies & Engineering Aptitude',ec:'Paper II · Electronics & Telecommunication'};
+  const labels={ge:'GATE EC',da:'GATE DA',gs:'Paper I · General Studies & Engineering Aptitude',ec:'Paper II · Electronics & Telecommunication'};
   const lengthMs=p=>(p.sub==='gs'?120:180)*60000;
   const sortByCount=(a,b)=>b.count-a.count || b.years.size-a.years.size || a.name.localeCompare(b.name);
   function ranked(data,sub,years){
@@ -24,17 +24,29 @@
     }
     return [...chapters.values()].sort(sortByCount);
   }
+  function matches(a,item){
+    if(typeof item==='string')return a===item;
+    const [type,key]=item;
+    if(key==='MTA')return true;
+    return key.split('|').some(option=>{
+      if(type!=='NAT')return a===option;
+      if(!/^[+-]?(?:\d+\.?\d*|\.\d+)$/.test(a))return false;
+      const [lo,hi=lo]=option.split(':').map(Number);
+      return +a>=lo && +a<=hi;
+    });
+  }
   function grade(answers,key){
+    let points=0;
     let right=0,wrong=0,skipped=0,dropped=0;
     answers.forEach((a,i)=>{
       if(key[i]==='-') dropped++;
+      else if(matches(a,key[i])){right++;points+=3*(key[i][2]||2);}
       else if(!a) skipped++;
-      else if(a===key[i]) right++;
-      else wrong++;
+      else {wrong++;if(typeof key[i]==='string'||key[i][0]==='MCQ')points-=key[i][2]||2;}
     });
-    return {right,wrong,skipped,dropped,marks:Math.round((6*right-2*wrong)*100/3)/100};
+    return {right,wrong,skipped,dropped,marks:Math.round(points*100/3)/100};
   }
-  const scoringKey=(p,a)=>p.key || a?.key || p.provisional?.key;
+  const scoringKey=(p,a)=>p.keys || p.key || a?.key || p.provisional?.key;
   function solutionNumber(ref,q){
     const size=ref.key.length/ref.starts.length;
     return ref.starts[Math.floor((q-1)/size)]+(q-1)%size;
@@ -61,7 +73,7 @@
     try{
       const a=JSON.parse(localStorage.getItem(storage(p)));
       if(a && Array.isArray(a.answers) && a.answers.length===p.tags.length &&
-        a.answers.every(x=>['','A','B','C','D'].includes(x)) &&
+        a.answers.every(x=>typeof x==='string' && (p.keys?/^[A-D0-9.+-]{0,30}$/.test(x):['','A','B','C','D'].includes(x))) &&
         Array.isArray(a.flags) && Number.isFinite(a.end) && Number.isInteger(a.q) && a.q>=1 && a.q<=p.tags.length &&
         (!a.key || (typeof a.key==='string' && a.key.length===p.tags.length && /^[A-D-]+$/.test(a.key))))return a;
     }catch{}
@@ -77,19 +89,22 @@
   const el=selector=>root.querySelector(selector);
   const btn=(action,text,primary=false)=>`<button class="btn btn-${primary?'primary':'secondary'}" data-do="${action}">${text}</button>`;
   const tabs=(action,options,selected)=>`<div class="section-switcher">${options.map(([id,name])=>`<button data-do="${action}" data-value="${id}" class="${selected===id?'active':''}" aria-pressed="${selected===id}">${name}</button>`).join('')}</div>`;
+  const gate=()=>sub==='ge'||sub==='da';
+  const count=()=>sub==='ge'?8:sub==='da'?3:10;
   function library(){
+    data=gate()?window.GATE_DATA:window.ESE_DATA;
     clearInterval(interval);
     view='library';
     paper=attempt=null;
     full=false;
     root.innerHTML=`<section class="page-head kind-ese">
-      <div class="eyebrow">UPSC ESE · Prelims · 2017–2026</div>
+      <div class="eyebrow">GATE & UPSC ESE · 2017–2026</div>
       <h1>Past papers</h1>
-      <p>Explore 2,500 questions across ten years. Find recurring topics or sit a timed mock with the original booklet.</p>
+      <p>Explore 3,215 questions across 31 papers. Find recurring topics or sit a timed mock with the original booklet.</p>
     </section>
     <div class="ese-tools">
       ${tabs('section',[['priorities','Study priorities'],['mocks','Timed mocks']],section)}
-      ${tabs('paper',[['gs','Paper I · GS'],['ec','Paper II · E&T']],sub)}
+      ${tabs('paper',[['ge','GATE EC'],['da','GATE DA'],['gs','ESE GS'],['ec','ESE E&T']],sub)}
     </div>
     ${section==='priorities'?priorities():mocks()}`;
   }
@@ -99,8 +114,8 @@
     const rows=mode==='topics'?topics:list;
     const total=list.reduce((n,c)=>n+c.count,0);
     return `<section class="panel ese-priorities">
-      <div class="panel-heading"><div><h2>${labels[sub]}</h2><p>${total.toLocaleString('en-IN')} questions · ${2027-years}–2026 · Ranked by frequency</p></div>
-        <select id="ese-years" class="select-control" aria-label="Years included">${[10,5,3,1].map(y=>`<option value="${y}" ${y===years?'selected':''}>${y===1?'2026 only':'Last '+y+' years'}</option>`).join('')}</select>
+      <div class="panel-heading"><div><h2>${labels[sub]}</h2><p>${total.toLocaleString('en-IN')} questions · ${2027-Math.min(years,count())}–2026 · Ranked by frequency</p></div>
+        <select id="ese-years" class="select-control" aria-label="Years included">${[...new Set([count(),5,3,1].filter(y=>y<=count()))].map(y=>`<option value="${y}" ${y===Math.min(years,count())?'selected':''}>${y===1?'2026 only':'Last '+y+' years'}</option>`).join('')}</select>
       </div>
       <div class="ese-tools">${tabs('mode',[['chapters','Chapters'],['topics','Topics']],mode)}
         <details class="ese-method"><summary>How priorities work</summary><p>Each question has one estimated primary topic. Higher counts rank first, with ties broken by years represented, then name. Topic boundaries can overlap. These are historical frequencies, not predictions.</p></details>
@@ -112,7 +127,7 @@
             <span class="ese-title"><strong>${item.name}</strong>
               <small>${mode==='topics'?data.topics[item.id[0]][0]:[...item.children.values()].sort(sortByCount)[0].name}</small></span>
             <span class="ese-bar"><i style="width:${100*item.count/rows[0].count}%"></i></span>
-            <span class="ese-count"><b>${item.count} Q</b><small>${(100*item.count/total).toFixed(1)}% · ${item.years.size}/${years} yr</small></span>
+            <span class="ese-count"><b>${item.count} Q</b><small>${(100*item.count/total).toFixed(1)}% · ${item.years.size}/${Math.min(years,count())} yr</small></span>
             <span class="ese-chevron">⌄</span></summary>
         </details>`).join('')}</div>
     </section>`;
@@ -133,11 +148,11 @@
     const gs=sub==='gs';
     return `<section class="panel">
       <div class="panel-heading"><div><h2>${labels[sub]}</h2>
-      <p>Series A · ${gs?'100 questions · 2 hours · 200':'150 questions · 3 hours · 300'} marks · +2 correct · −⅔ incorrect · 0 blank</p></div></div>
-      <p class="ese-hint">The timer keeps running if you leave. Your latest attempt per paper stays in this browser only. For self-scored papers, add a Series A key after submission or review your responses ungraded.</p>
+      <p>${gate()?'65 questions · 3 hours · 100 marks · MCQ −⅓ of question marks for wrong answers · No penalty for MSQ or NAT · MTA gives full marks':'Series A · '+(gs?'100 questions · 2 hours · 200':'150 questions · 3 hours · 300')+' marks · +2 correct · −⅔ incorrect · 0 blank'}</p></div></div>
+      <p class="ese-hint">The timer keeps running if you leave. Your latest attempt per paper stays in this browser only. ${gate()?'Select all correct options for MSQ. Use a decimal point for NAT.':'For self-scored papers, add a Series A key after submission or review your responses ungraded.'}</p>
       <div class="ese-papers">${data.papers.filter(p=>p.sub===sub).map(p=>{
         const a=read(p),done=finished(a),key=scoringKey(p,a);
-        const label=p.key?'Auto-scored':a?.key?'Your key':p.provisional?'Provisional · MADE EASY':'Self-scored';
+        const label=p.keys||p.key?'Auto-scored':a?.key?'Your key':p.provisional?'Provisional · MADE EASY':'Self-scored';
         const status=!a?'Ready to start':done?(key?grade(a.answers,key).marks+' marks':answered(a)+' answered'):`${answered(a)}/${p.tags.length} answered · In progress`;
         return `<article data-id="${p.id}"><div><h3>${p.year}</h3>
           <span class="ese-status ${p.key?'keyed':''}">${label}</span></div>
@@ -181,16 +196,16 @@
     const ref=!attempt.key && paper.provisional;
     const result=key?grade(attempt.answers,key):null;
     const total=paper.tags.length;
-    const wrong=key?attempt.answers.flatMap((a,i)=>a && key[i]!=='-' && a!==key[i]?[i+1]:[]):[];
+    const wrong=key?attempt.answers.flatMap((a,i)=>a && key[i]!=='-' && !matches(a,key[i])?[i+1]:[]):[];
     root.innerHTML=`<section class="panel ese-results">
-      <div class="eyebrow">${paper.year} · ${labels[sub]} · Series A</div>
-      <h1>${result?result.marks+' / '+(total-result.dropped)*2+' marks':'Mock submitted'}</h1>
+      <div class="eyebrow">${paper.year} · ${labels[sub]}${gate()?'':' · Series A'}</div>
+      <h1>${result?result.marks+' / '+(paper.keys?100:(total-result.dropped)*2)+' marks':'Mock submitted'}</h1>
       <p>${result?`${result.right} correct · ${result.wrong} incorrect · ${result.skipped} skipped · ${result.dropped} ${ref?'unscored':'dropped'}`:`${answered(attempt)} answered · ${total-answered(attempt)} skipped · Ungraded`} · ${attempt.flags.length} flagged</p>
       ${ref?`<p><b>Provisional score</b> using MADE EASY Set ${ref.set}, matched to Series A. UPSC’s final key may differ.
         ${[...key].flatMap((v,i)=>v==='-'?['Q'+(i+1)]:[]).join(' and ')} excluded because the solution gives no answer.
         ${Object.entries(ref.notes||{}).map(([n,note])=>'Q'+n+' · '+note).join(' ')}</p>`:''}
       <div class="ese-row">${btn('review','Review answers',true)}${btn('back','All mocks')}${btn('retake','Retake')}</div>
-      ${paper.key?`<p>Practice score using <a target="_blank" rel="noopener" href="${paper.source}">UPSC’s archived Series A key ↗</a>.</p>`:`
+      ${paper.keys?'<p>Scored with the supplied GATE key. Marks for all count as correct.</p>':paper.key?`<p>Practice score using <a target="_blank" rel="noopener" href="${paper.source}">UPSC’s archived Series A key ↗</a>.</p>`:`
       <details class="ese-key" ${key?'':'open'}><summary>${attempt.key?'Edit your answer key':'Score with your own answer key'}</summary>
         <p>Paste ${total} Series A answers in order (A–D). Spaces and line breaks are fine. Use a dash for a dropped question.</p>
         <textarea class="input" aria-label="Series A answer key" rows="4" maxlength="1000" spellcheck="false">${attempt.key||''}</textarea>
@@ -206,7 +221,7 @@
     const review=view==='review'||view==='results';
     return `<div class="ese-grid">${paper.tags.map((_,i)=>{
       const a=attempt?.answers[i],flag=attempt?.flags.includes(i+1);
-      const state=review && key && key[i]==='-'?'dropped':!a?'blank':review && key?(a===key[i]?'correct':'wrong'):'answered';
+      const state=review && key && key[i]==='-'?'dropped':review && key?.[i]?.[1]==='MTA'?'correct':!a?'blank':review && key?(matches(a,key[i])?'correct':'wrong'):'answered';
       const label=state==='dropped' && paper.provisional && !attempt.key?'unscored':state;
       return `<button data-do="${view==='results'?'review':'jump'}" data-number="${i+1}" class="${state} ${flag?'flagged':''}" aria-label="Question ${i+1}, ${label}${flag?', flagged':''}" ${i+1===q && view!=='results'?'aria-current="true"':''}>${i+1}${review?' · '+(a||'–'):''}</button>`;
     }).join('')}</div>`;
@@ -216,7 +231,7 @@
     const exam=view==='exam',review=view==='review';
     root.innerHTML=`<section class="ese-reader">
       <div class="ese-tools ese-reader-head">
-        <div><div class="eyebrow">${paper.year} · Paper ${sub==='gs'?'I · GS':'II · E&T'} · Series A</div>
+        <div><div class="eyebrow">${paper.year} · ${labels[sub]}</div>
           <h2>${exam?'Timed mock':review?'Answer review':'Question practice'}</h2></div>
         <div class="ese-row">${exam?'<b id="ese-timer" role="timer"></b>':''}
         ${btn('back',exam?'Exit':review?'Results':returnLink?'Priorities':'Papers')}${exam?btn('submit','Submit',true):''}</div>
@@ -231,7 +246,7 @@
           <h3>Questions</h3><p id="ese-answered"></p>
           <p class="ese-hint">${exam?'Blue marks answers. A dot marks a flag.':review?'Select a number to compare your response.':'Select a number to jump to the scan.'}</p>
           <div id="ese-palette"></div>
-          <a class="text-link" href="ese/${paper.id}/0.webp" target="_blank" rel="noopener">Booklet instructions ↗</a>
+          <a ${gate()?"hidden":""} class="text-link" href="ese/${paper.id}/0.webp" target="_blank" rel="noopener">Booklet instructions ↗</a>
         </aside>
       </div>
     </section>`;
@@ -239,9 +254,9 @@
     window.scrollTo(0,0);
   }
   function showQuestion(){
-    const loc=locate(paper,q);
+    const loc=gate()?{page:paper.pg[q-1],mid:1500,y:0}:locate(paper,q);
     const src='ese/'+paper.id+'/'+loc.page+'.webp';
-    el('#ese-location').textContent='Q'+q+' of '+paper.tags.length+' · Page '+(loc.page+1);
+    el('#ese-location').textContent='Q'+q+' of '+paper.tags.length+' · Page '+ (gate()?loc.page:loc.page+1);
     const img=el('.ese-scan img'),box=img.parentElement;
     el('#ese-open').href=src;
     const column=el('[data-do="column"]');
@@ -255,9 +270,9 @@
       // Centre the selected column, keeping diagrams available in full-page mode.
       const height=loc.height || img.naturalHeight-loc.y;
       const fit=1500*box.clientHeight/((height+60)*box.clientWidth);
-      const ratio=full?1:Math.min(1500/width,Math.max(1,820/box.clientWidth,fit));
+      const ratio=gate()?(full?1.65:1):full?1:Math.min(1500/width,Math.max(1,820/box.clientWidth,fit));
       img.style.width=100*ratio+'%';
-      img.style.marginLeft=100*(.5-ratio*(left+width/2)/1500)+'%';
+      img.style.marginLeft=gate()?'0':100*(.5-ratio*(left+width/2)/1500)+'%';
       img.style.clipPath=full?'none':`inset(0 ${(1500-left-width)/15}% 0 ${left/15}%)`;
       const scale=img.clientWidth/1500;
       box.scrollLeft=0;
@@ -269,6 +284,16 @@
     else if(!img.naturalWidth)img.src=src;
     if(img.complete)position();
     el('[data-do="zoom"]').textContent=full?'Focus':'Full page';
+    if(gate()){
+      img.style.marginLeft='0';
+      img.alt='GATE paper page '+loc.page;
+      const item=paper.keys[q-1];
+      const printed=paper.year<2022 && q>10?q-10:q;
+      const last=paper.pg[q]||loc.page;
+      el('#ese-location').textContent=(q<=10?'GA':sub==='ge'?'EC':'DA')+' Q'+printed+' · '+item[0]+' · '+item[2]+' mark'+(item[2]>1?'s':'');
+      el('[data-do="zoom"]').textContent=full?'Fit':'Zoom';
+      if((paper.year===2020 && loc.page<18 || last>loc.page+1) && q<65)el('#ese-location').insertAdjacentHTML('beforeend',' <button class="text-link" data-do="continuation">Next page ↗</button>');
+    }
     controls();
     el('#ese-palette').innerHTML=palette();
     const grid=el('.ese-grid'),chosen=grid.querySelector('[aria-current]');
@@ -281,9 +306,12 @@
     const flag=attempt?.flags.includes(q);
     const tag=paper.tags[q-1];
     el('#ese-answered').textContent=attempt?`${answered(attempt)} answered · ${attempt.flags.length} flagged`:'Untimed · '+paper.tags.length+' questions';
+    const item=paper.keys?.[q-1];
+    const numeric=item?.[0]==='NAT';
+    const display=item?item[1].replaceAll('|',' or ').replaceAll(':',' to '):key?.[q-1];
     el('#ese-controls').innerHTML=`
-      ${exam?`<div class="ese-options">${['A','B','C','D'].map(a=>`<button data-do="answer" data-value="${a}" aria-label="Answer ${a}" aria-pressed="${a===actual}">${a}</button>`).join('')}${btn('clear','Clear')}</div>`:''}
-      ${review?`<p>Your answer <b>${actual||'Blank'}</b> · ${!key?'Ungraded':key[q-1]==='-'?(ref?'Unscored':'Dropped'):'Key <b>'+key[q-1]+'</b>'}${flag?' · Flagged':''}</p>`:''}
+      ${exam && numeric?`<label>Numerical answer <input class="input" id="gate-num" maxlength="30" value="${actual}" placeholder="Enter a number"></label>${btn('clear','Clear')}`:exam?`<div class="ese-options">${['A','B','C','D'].map(a=>`<button data-do="answer" data-value="${a}" aria-label="Answer ${a}" aria-pressed="${actual.includes(a)}">${a}</button>`).join('')}${btn('clear','Clear')}</div>`:''}
+      ${review?`<p>Your answer <b>${actual||'Blank'}</b> · ${!key?'Ungraded':key[q-1]==='-'?(ref?'Unscored':'Dropped'):'Key <b>'+display+'</b>'}${flag?' · Flagged':''}</p>`:''}
       ${ref?`<p>Provisional · MADE EASY Set ${ref.set} · Q${solutionNumber(ref,q)} · PDF p. ${ref.pages[q-1]}${ref.notes?.[q]?'<br>'+ref.notes[q]:''}</p>`:''}
       ${!exam?`<p>${data.topics[tag[0]][0]} · <b>${topicName(tag)}</b></p>`:''}
       <div class="ese-tools">
@@ -305,7 +333,7 @@
     const {do:action,value,number}=target.dataset;
     const p=byId(target.closest('[data-id]')?.dataset.id||value);
     switch(action){
-      case 'paper':sub=value;library();break;
+      case 'paper':sub=value;years=count();library();break;
       case 'section':section=value;library();break;
       case 'mode':mode=value;library();break;
       case 'browse':
@@ -332,6 +360,7 @@
         break;
       }
       case 'review':q=Number(number)||1;view='review';reader();break;
+      case 'continuation':window.open('ese/'+paper.id+'/'+(paper.pg[q-1]+1)+'.webp','_blank','noopener');break;
       case 'zoom':other=false;full=!full;showQuestion();break;
       case 'column':other=!other;showQuestion();break;
       case 'jump':go(Number(number));break;
@@ -341,6 +370,9 @@
         if(view!=='exam')break;
         if(action==='flag'){
           attempt.flags=attempt.flags.includes(q)?attempt.flags.filter(n=>n!==q):[...attempt.flags,q];
+        }else if(value && paper.keys?.[q-1][0]==='MSQ'){
+          const a=attempt.answers[q-1];
+          attempt.answers[q-1]=a.includes(value)?a.replace(value,''):[...a,value].sort().join('');
         }else attempt.answers[q-1]=value||'';
         save();
         const grid=el('.ese-grid'),top=grid.scrollTop;
@@ -363,6 +395,17 @@
       case 'unscore':delete attempt.key;save();results();break;
     }
   }
+  function input(e){
+    if(view!=='exam'||e.target.id!=='gate-num')return;
+    if(finished(attempt)){finish();return;}
+    const v=e.target.value;
+    attempt.answers[q-1]=/^[+-]?(?:\d+\.?\d*|\.\d+)$/.test(v)?v:'';
+    e.target.setAttribute('aria-invalid',!!v&&!attempt.answers[q-1]);
+    e.target.style.borderColor=v&&!attempt.answers[q-1]?'red':'';
+    save();
+    el('#ese-answered').textContent=answered(attempt)+' answered · '+attempt.flags.length+' flagged';
+    el('.ese-grid [aria-current]').classList.toggle('answered',!!attempt.answers[q-1]);
+  }
   function change(e){
     if(e.target.id==='ese-years'){years=Number(e.target.value);library();}
   }
@@ -371,7 +414,7 @@
     if(root){
       root.removeEventListener('click',click);
       root.removeEventListener('toggle',expand,true);
-      root.removeEventListener('change',change);
+      root.removeEventListener('change',change);root.removeEventListener('input',input);
       root=null;
     }
     attempt=paper=returnLink=null;
@@ -403,7 +446,7 @@
     }
     root.addEventListener('click',click);
     root.addEventListener('toggle',expand,true);
-    root.addEventListener('change',change);
+    root.addEventListener('change',change);root.addEventListener('input',input);
     library();
   }
   window.ESEPractice={open,leave,tab};

@@ -87,3 +87,22 @@ test('2026 Series A keys match the supplied MADE EASY answers in source order',(
     }
   }
 });
+
+global.window={};
+require('../ese/gate.js');
+const gate=window.GATE_DATA;
+test('GATE papers have complete keys, pages, topics and 100 attainable marks',()=>{
+  assert.equal(gate.papers.length,11);
+  for(const p of gate.papers){
+    for(const list of [p.tags,p.keys,p.pg])assert.equal(list.length,65);
+    for(const tag of p.tags)assert.ok(gate.topics[tag[0]][1][tag]);
+    for(const page of p.pg)assert.ok(fs.existsSync(path.join(__dirname,'../ese',p.id,page+'.webp')),p.id+' page '+page);
+    const answers=p.keys.map(([,k])=>k==='MTA'?'':k.split('|')[0].split(':')[0]);
+    assert.equal(grade(answers,p.keys).marks,100);
+  }
+});
+test('GATE accepts alternatives, gives MTA and penalizes only MCQ errors',()=>{
+  const keys=[['MCQ','B',2],['MSQ','AD|ACD',2],['NAT','-4:-3|3:4',2],['MCQ','MTA',1]];
+  assert.equal(grade(['A','ACD','-4',''],keys).marks,4.33);
+  assert.equal(grade(['','A','5',''],keys).marks,1);
+});
