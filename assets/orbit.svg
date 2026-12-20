@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 400" fill="none">
+<defs>
+ <radialGradient id="sky" cx="65%" cy="80%" r="69%"><stop stop-color="#f88461"/><stop offset=".4" stop-color="#873988"/><stop offset=".77" stop-color="#382474"/><stop offset="1" stop-color="#18163c"/></radialGradient>
+ <linearGradient id="planet" x2=".3" y2="1"><stop stop-color="#fff7b1"/><stop offset=".38" stop-color="#ffae62"/><stop offset=".68" stop-color="#fa605b"/><stop offset="1" stop-color="#a92671"/></linearGradient>
+ <clipPath id="disc"><circle r="118"/></clipPath>
+ <path id="star" d="M0-11Q1-1 9 0Q1 1 0 11Q-1 1-9 0Q-1-1 0-11" fill="#fff7c7"/>
+ <g id="rings" stroke="#fff4bf"><ellipse rx="230" ry="29" stroke-width="10"/><ellipse rx="249" ry="36" stroke-width="2"/><ellipse rx="202" ry="22" stroke-width="3"/></g>
+ <pattern id="dust" width="143" height="97" patternUnits="userSpaceOnUse" fill="#fff8db"><circle cx="34" cy="15" r="1.5"/><circle cx="124" cy="32" r="1"/><circle cx="85" cy="81" r=".9"/><circle cx="45" cy="62" r=".8"/><circle cx="5" cy="43" r="1"/><circle cx="96" cy="24" r=".6"/></pattern>
+ <pattern id="dots" width="4" height="4" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r=".8" fill="#160c37" opacity=".24"/></pattern>
+</defs>
+<path fill="url(#sky)" d="M0 0H800V400H0z"/>
+<path fill="url(#dust)" d="M0 0H800V400H0z"/>
+<use href="#star" x="284" y="79"/><use href="#star" x="726" y="196"/><use href="#star" x="359" y="194"/><use href="#star" x="637" y="41"/><use href="#star" x="200" y="240"/>
+<path stroke="#ffc9d0" d="M108 192 286 58M277 83l-86 65M618 289l106-80" opacity=".5"/>
+<circle cx="362" cy="110" r="22" fill="#ffb0a1"/><circle cx="355" cy="103" r="21" fill="#39236e"/>
+<g transform="translate(535 167) rotate(-23)">
+ <use href="#rings"/>
+ <circle r="118" fill="url(#planet)"/>
+ <g clip-path="url(#disc)">
+ <path stroke="#ffdd95" stroke-width="12" opacity=".4" d="M-130-50Q20-27 130-49M-130-72Q20-48 130-71"/>
+ <path stroke="#9b2267" opacity=".45" stroke-width="17" d="M-130 57Q0 91 130 57M-130 85Q0 114 130 85"/>
+ <circle r="118" fill="url(#dots)"/>
+ </g>
+ <path stroke="#fff4bf" stroke-width="10" d="M-230 0a230 29 0 0 0 460 0"/>
+ <path stroke="#fff4bf" stroke-width="2" d="M-249 0a249 36 0 0 0 498 0"/>
+ <path stroke="#fff4bf" stroke-width="3" d="M-202 0a202 22 0 0 0 404 0"/>
+</g>
+<path fill="#b960a2" d="M0 392 210 301 280 318 365 278 454 310 520 287 580 314 700 258 753 280 800 253V400H0"/>
+<path fill="#663486" d="M0 400 210 352 318 324 373 335 465 309 550 343 612 328 745 279 800 285V400"/>
+<path fill="#35205c" d="M0 400 342 359 456 373 603 337 710 304 800 323V400"/>
+<g fill="#121331">
+<path d="M0 400 179 342 264 331 307 337 347 341 423 367 530 393 663 363 721 343 800 335V400"/>
+<g transform="translate(307 289) rotate(-12)">
+<path d="M-55-41Q-59 36 32 21Z"/>
+<path stroke="#121331" stroke-width="3" d="M-55-41 9-43 32 21M9-43-18 2"/>
+<circle cx="9" cy="-43" r="5" fill="#fdaa70"/>
+</g>
+<path d="M268 340 284 291H300L321 342Z"/>
+<path stroke="#121331" stroke-width="3" d="M242 341V268M232 282H252M236 276H248"/>
+<circle cx="242" cy="268" r="3" fill="#ff8857"/>
+</g></svg>
