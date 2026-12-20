@@ -13,7 +13,7 @@ html .theme-toggle{color:var(--ink)}
 html body .btn-primary{background:#6340c5;color:white;border-radius:24px}
 html body .btn-primary:hover{background:#5132aa}
 html body .hero-card,html body .page-head{background:#18163c;color:white;border-radius:22px}
-#content :is(.hero-card,.page-head):before{background:url(assets/orbit.svg) right bottom / auto 100% no-repeat;filter:none}
+#content :is(.hero-card,.page-head):before{background:url(assets/signal-range.svg) right bottom / auto 100% no-repeat;filter:none}
 #content :is(.hero-card,.page-head):after{background:linear-gradient(90deg,#18163c 18%,transparent 54%)}
 #content .hero-card h1,#content .page-head h1{color:#fffaf2;font-family:"DM Sans",sans-serif;font-weight:780;letter-spacing:-.058em}
 #content .hero-card h1 em{color:#ffbc79;font-family:var(--serif);font-weight:530}
@@ -97,7 +97,7 @@ html body .hero-card,html body .page-head{background:#18163c;color:white;border-
  .launch .quick-card{gap:10px;padding:13px}
  .launch .quick-icon{width:39px}
  #content .launch h1{font-size:clamp(36px,3.25vw,54px)}
- #content .launch .hero-card:before{background-size:97% auto;background-position:right center}
+ #content .launch .hero-card:before{background-size:100% 100%;background-position:right center}
  #content .launch .hero-card:after{background:linear-gradient(90deg,#18163c 24%,transparent 67%)}
  .countdown-grid .exam-card{display:grid;grid-template-columns:24% minmax(300px,1.1fr) minmax(240px,1fr);align-items:center}
  .exam-card .exam-landscape{height:100%}
@@ -188,3 +188,8 @@ html body .hero-card,html body .page-head{background:#18163c;color:white;border-
  #content .practice-picker section+section .section-switcher{grid-template-columns:repeat(4,minmax(0,1fr))}
 }
 #content .practice-picker button.active{color:var(--ink)}
+#content .page-head.common-head:before{background:url(assets/shared-layers.svg) right center / auto 95% no-repeat;mask:none}
+@media(max-width:580px){
+ #content .page-head.common-head:before{background-position:center bottom;background-size:auto 129px}
+ #content .hero-card:before{background-size:105% auto}
+}

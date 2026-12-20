@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 440 220" fill="none" stroke-linejoin="round">
+<defs>
+ <g id="sheet" stroke="currentColor" stroke-width="1.8">
+ <path d="M-133 0v8L0 67 133 8V0" fill="currentColor" opacity=".48"/>
+ <path d="M-133 0 0-60 133 0 0 60Z" fill="#201c4e"/>
+ <path d="M-133 0 0-60 133 0 0 60Z" fill="currentColor" opacity=".23"/>
+ <path d="M-89-20 44 40M-44-40 89 20M-89 20 44-40M-44 40 89-20" opacity=".5"/>
+ <path d="M-89 0h44L0-20 45 0h44M0-20v40"/>
+ <g fill="currentColor"><circle cx="-89" r="4"/><circle cx="89" r="4"/><circle cy="-20" r="5"/><circle cy="20" r="4"/></g>
+ </g>
+</defs>
+<g transform="translate(243 106)">
+<ellipse rx="181" ry="83" stroke="#977de8" stroke-dasharray="2 8" transform="rotate(-14)"/>
+<use href="#sheet" y="39" color="#ffb76b"/>
+<use href="#sheet" color="#63ebbc"/>
+<use href="#sheet" y="-39" color="#77cbff"/>
+<path stroke="#fff" stroke-dasharray="3 5" d="M-89-39v78M89-39v78M0-19v78"/>
+<g fill="#fff"><circle cx="-89" cy="-39" r="4"/><circle cx="89" cy="-39" r="4"/><circle cy="-19" r="4"/></g>
+</g></svg>
