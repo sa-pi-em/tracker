@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#f5f8fc">
+  <meta name="theme-color" content="#f6f2e8">
   <script>
     // Apply the saved appearance before the first paint, even on a slow connection.
     (() => {
@@ -16,7 +16,7 @@
       function applyTheme(value) {
         const dark = value === 'dark';
         document.documentElement.dataset.theme = value;
-        document.querySelector('meta[name="theme-color"]').content = dark ? '#0c1526' : '#f5f8fc';
+        document.querySelector('meta[name="theme-color"]').content = dark ? '#101e20' : '#f6f2e8';
         const toggle = document.getElementById('theme-toggle');
         if (toggle) {
           toggle.setAttribute('aria-checked', String(dark));
@@ -35,15 +35,15 @@
     })();
   </script>
   <meta name="description" content="Track your GATE EC, GATE DA and UPSC ESE E&amp;T syllabus, exam dates and calendar events.">
-  <title>Signal & Syllabus — Study Control Room</title>
-  <link rel="icon" href="assets/fieldnote.svg" type="image/svg+xml">
-  <link rel="manifest" href="manifest.webmanifest">
-  <link rel="apple-touch-icon" href="assets/fieldnote-192.png">
+  <title>Fieldnote — GATE &amp; UPSC ESE</title>
+  <link rel="icon" href="assets/fieldnote.svg?v=express1" type="image/svg+xml">
+  <link rel="manifest" href="manifest.webmanifest?v=express1">
+  <link rel="apple-touch-icon" href="assets/fieldnote-192.png?v=express1">
   <link rel="preload" as="font" type="font/woff2" href="assets/dm-sans-normal.woff2" crossorigin>
-  <link rel="preload" as="image" href="assets/signal-range.svg">
-  <link rel="stylesheet" href="styles.css?v=20261220-ese">
+  <link rel="preload" as="image" href="assets/express.webp">
+  <link rel="stylesheet" href="styles.css?v=express1">
   <link rel="stylesheet" href="ese/practice.css?v=20261220">
-  <link rel="stylesheet" href="orbit.css?v=4">
+  <link rel="stylesheet" href="orbit.css?v=express1">
 </head>
 <body>
   <svg aria-hidden="true" width="0" height="0" style="position:absolute" xmlns="http://www.w3.org/2000/svg">
@@ -76,7 +76,7 @@
   <header class="topbar">
     <div class="wrap masthead">
       <a class="brand" href="#overview" aria-label="Fieldnote home">
-        <img width="40" height="35" src="assets/fieldnote.svg" alt="">Fieldnote
+        <svg class="wings" viewBox="0 0 48 32" aria-hidden="true"><path d="M0 2h48l-4 7H4Zm8 10h34l-4 7H12Zm8 10h20l-4 7H20Z"/></svg>Fieldnote
       </a>
       <nav class="primary-nav" aria-label="Main navigation">
         <button class="nav-link active" data-page="overview"><svg class="icon" aria-hidden="true"><use href="#layout-grid"/></svg>Overview</button>
@@ -162,6 +162,6 @@
   <script src="supabase/functions/fieldnote-reminders/rules.js?v=20261216"></script>
   <script src="ese/gate.js?v=1"></script>
   <script src="ese/practice.js?v=20261220-picker"></script>
-  <script src="app.js?v=20261220-layout"></script>
+  <script src="app.js?v=express1"></script>
 </body>
 </html>

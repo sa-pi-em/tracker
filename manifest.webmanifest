@@ -4,8 +4,8 @@
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
-  "background_color": "#f6f8fc",
-  "theme_color": "#2659d9",
+  "background_color": "#f6f2e8",
+  "theme_color": "#11393c",
   "icons": [
     {
       "src": "assets/fieldnote-192.png",

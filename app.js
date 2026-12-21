@@ -496,20 +496,22 @@
     const date=prettyDate(dateFromKey(exam.date),{weekday:'short',month:'short',day:'numeric',year:'numeric'});
     const next=exam.slots.find(slot=>slot.startsAt>Date.now());
     return `<article class="exam-card kind-${id}">
-      <div class="exam-landscape">
-        <div class="countdown-tag">${id==='ese'?'UPSC · Prelims':'GATE · Tentative'}</div>
-        <h3>${esc(course.short)}</h3>
+      <div class="ticket-stub">
+        <div class="countdown-tag">${id==='ese'?'E&amp;T · Prelims':'Tentative'}</div>
+        <h3>${id==='ese'?'UPSC ESE':esc(course.short)}</h3>
+        <span class="ticket-art" aria-hidden="true"></span>
       </div>
       <div class="exam-body">
         <div class="date-row">
-          <time datetime="${exam.date}">${icon('calendar')}${date}</time>
+          <time datetime="${exam.date}">${date}</time>
           <a href="${exam.url}" target="_blank" rel="noopener" aria-label="Official ${esc(course.short)} timetable">Timetable ${icon('arrow-up-right')}</a>
         </div>
         <div class="countdown-clock" role="timer" data-countdown="${id}">${clockMarkup(countdown(exam,Date.now()))}</div>
         <div class="exam-slots">${exam.slots.map(slot=>`<span data-slot="${slot.label}" class="${next===slot?'next':''}"><b>${slot.label}</b> ${slot.start}–${slot.end}</span>`).join('')}</div>
       </div>
       <button type="button" class="course-progress" data-open-course="${id}" aria-label="Open ${esc(course.short)} syllabus, ${stats.totalPct}% complete">
-        <span class="course-progress-top"><span><b>Syllabus</b> · ${stats.count} topics</span><span class="course-total">${stats.totalPct}% total ${icon('arrow-right')}</span></span>
+        <span class="course-progress-top"><b>Syllabus</b><span class="course-total">${stats.totalPct}% ${icon('arrow-up-right')}</span></span>
+        <span class="topic-count">${stats.count} topics</span>
         ${levelBars(stats)}
       </button>
     </article>`;
@@ -517,30 +519,29 @@
   function renderOverview() {
     content.innerHTML=`
       <div id="overview-reminders" aria-live="polite">${overviewNotices()}</div>
-      <div class="launch"><section class="hero-card">
-        <div class="hero-copy">
-          <div class="hero-date">${icon('calendar-days')}<span id="today-label">${todayLabel()}</span></div>
-          <h1>Build the signal.<br><em>Trust the repetition.</em></h1>
-          <p>Track three revision passes for GATE EC, GATE DA and UPSC ESE E&amp;T.</p>
-          <button class="btn btn-primary" data-go="syllabus">${icon('book-open')}Open syllabus tracker ${icon('arrow-right')}</button>
-        </div>
-      </section>
+      <div class="station">
+        <section class="poster">
+          <div id="today-label">${todayLabel()}</div>
+          <h1>Full steam<br><em>ahead.</em></h1>
+          <button class="btn" data-go="syllabus">Open syllabus ${icon('arrow-right')}</button>
+        </section>
+        <section class="countdown-section">
+          <div class="countdown-heading">
+            <h2>Exam countdowns</h2>
+            <span title="Indian Standard Time">${icon('clock-3')} All times in IST</span>
+          </div>
+          <div class="countdown-grid">${examIds.map(examCard).join('')}</div>
+          <p class="time-note">Counting down to each exam’s next start. Check your admit card for your GATE shift.</p>
+        </section>
+      </div>
       <section class="quick-grid">
         <button class="quick-card" data-go="practice"><span class="quick-icon">${icon('file-text')}</span><span><strong>Past papers</strong><span>Explore priorities and timed mocks.</span></span>${icon('arrow-up-right')}</button>
-        <button class="quick-card" data-go="wheel"><span class="quick-icon">${icon('aperture')}</span><span><strong>Pick your next topic</strong><span>Spin the wheel to choose what to revise.</span></span>${icon('arrow-up-right')}</button>
-        <button class="quick-card" data-go="calendar"><span class="quick-icon">${icon('calendar-days')}</span><span><strong>Open calendar</strong><span>See upcoming events and deadlines.</span></span>${icon('arrow-up-right')}</button>
-      </section></div>
-      <section class="countdown-section">
-        <div class="countdown-heading">
-          <h2>Exam countdowns</h2>
-          <span title="Indian Standard Time">${icon('clock-3')} All times in IST</span>
-        </div>
-        <div class="countdown-grid">${examIds.map(examCard).join('')}</div>
-        <p class="time-note">Each clock counts down to the next listed start in IST. Check your admit card for your GATE shift.</p>
+        <button class="quick-card" data-go="wheel"><span class="quick-icon">${icon('aperture')}</span><span><strong>Topic roulette</strong><span>Spin to choose your next topic.</span></span>${icon('arrow-up-right')}</button>
+        <button class="quick-card" data-go="calendar"><span class="quick-icon">${icon('calendar-days')}</span><span><strong>Calendar</strong><span>See upcoming events and deadlines.</span></span>${icon('arrow-up-right')}</button>
       </section>`;
   }
   function renderSummaryLevels(courseId, stats) {
-    return `<div class="summary-levels">${['Level 1','Level 2','Level 3'].map((name,i)=>`<article class="summary-level" data-summary-course="${courseId}" data-level="${i}"><div class="summary-level-top"><span class="level-pill"><span class="level-dot"></span>${name.toUpperCase()}</span><span class="summary-value">${stats.levelPct[i]}%</span></div><div class="bar-track"><div class="bar-fill" style="width:${stats.levelPct[i]}%"></div></div><div class="summary-caption">${stats.levelDone[i]} of ${stats.count} topics marked</div></article>`).join('')}</div>`;
+    return `<div class="summary-levels">${['Level 1','Level 2','Level 3'].map((name,i)=>`<article class="summary-level" data-summary-course="${courseId}" data-level="${i}"><div class="summary-level-top"><span class="level-pill"><span class="level-dot"></span>${name.toUpperCase()}</span><span class="summary-value">${stats.levelPct[i]}%</span></div><div class="bar-track"><div class="bar-fill" style="width:${stats.levelPct[i]}%"></div></div><div class="summary-caption">${stats.levelDone[i]} of ${stats.count} topics</div></article>`).join('')}</div>`;
   }
   function chapterPct(chapter, stats, level) { return stats.chapter[chapter.id].pct[level]; }
   const relatedExams = new Map();
@@ -697,7 +698,7 @@
   function renderWheel() {
     clearTimeout(spinTimeout);spinLocked=false;wheelRotation=0;
     const count=state.wheelTopics.length;
-    content.innerHTML=`<section class="page-head"><div><div class="eyebrow">Topic roulette · Pick a focus</div><h1>Let chance choose the chapter.</h1><p>Choose topics from any of the three syllabi or add your own, then spin to pick one.</p></div></section>
+    content.innerHTML=`<section class="page-head"><div><div class="eyebrow">Topic roulette · Pick a focus</div><h1>Take a spin.</h1><p>Choose topics from any of the three syllabi or add your own, then spin to pick one.</p></div></section>
       <section class="roulette-layout"><article class="panel wheel-panel"><div class="panel-heading" style="width:100%"><div><h2>Your topic wheel</h2><p>${count} ${count===1?'topic':'topics'} in the current pool</p></div>${icon("aperture")}</div><div class="wheel-frame"><span class="wheel-pointer"></span><canvas class="wheel" id="wheel-canvas" width="640" height="640" aria-label="Topic roulette wheel"></canvas><button class="wheel-center" type="button" aria-label="Spin the wheel" ${count<2?'disabled':''}>SPIN</button></div><div class="wheel-result" aria-live="polite" id="wheel-result"><small>YOUR NEXT FOCUS</small><strong>${count<2?'Add topics, then spin the wheel':'Spin the wheel to pick a topic'}</strong></div><button class="btn btn-primary spin-button" id="spin-wheel" ${count<2?'disabled':''}>${icon("rotate-cw")}Spin for a topic</button><p class="wheel-instructions">One result, one focused block. Spin again whenever you finish.</p></article>
       <article class="panel"><div class="panel-heading"><div><h2>Build the pool</h2><p>Mix custom topics with syllabus topics.</p></div></div><div class="topic-pool"><form class="pool-input-row" id="add-topic-form"><input class="input" id="new-wheel-topic" maxlength="70" placeholder="Type a topic to add…" aria-label="Custom topic"><button class="btn btn-secondary" type="submit">${icon("plus")}Add</button></form><div class="divider-label">OR PICK FROM YOUR SYLLABUS</div><div class="pool-select-row"><select class="select-control full" id="syllabus-topic-select"><option value="">Choose a topic…</option>${wheelOptions()}</select><button class="btn btn-secondary" id="add-syllabus-topic">Add topic</button></div><p class="pool-note">Your pool is saved automatically. Remove a chip with ×. Keep a few active topics in the wheel for a clearer spin.</p><div class="divider-label">IN THE WHEEL · ${count}</div><div class="pool-chip-list" id="wheel-chip-list">${wheelChips()}</div></div></article></section>`;
     drawWheel();
@@ -706,17 +707,18 @@
     if(!state.wheelTopics.length) return '<div class="empty-state" style="width:100%">Your wheel is empty. Add a topic above.</div>';
     return state.wheelTopics.map((t,i)=>`<span class="topic-chip">${esc(t)}<button type="button" data-remove-wheel="${i}" aria-label="Remove ${esc(t)}">×</button></span>`).join('');
   }
-  const wheelColors=['#315cca','#19847c','#cb583e','#6452b5','#2e749d','#b17024','#334d96','#2b7771','#ad496a','#4c679b','#5d8447','#984736'];
+  const wheelColors=['#be4325','#2b7372','#8c5218','#193a48','#9d4243','#206050','#aa472b','#476476','#955125','#155157','#ad402a','#387665'];
   function drawWheel() {
     const canvas=document.getElementById('wheel-canvas'); if(!canvas)return;
     const ctx=canvas.getContext('2d'); const {width:w,height:h}=canvas; const cx=w/2,cy=h/2,r=w/2;
     ctx.clearRect(0,0,w,h);
     const names=state.wheelTopics.length?state.wheelTopics:['Add topics to spin']; const n=names.length; const arc=2*Math.PI/n;
     if(n===1){
-      const wash=ctx.createLinearGradient(0,0,w,h);
-      wash.addColorStop(0,'#b0e3ff');wash.addColorStop(.5,'#4775db');wash.addColorStop(1,'#173474');
-      ctx.fillStyle=wash;ctx.beginPath();ctx.arc(cx,cy,r-4,0,Math.PI*2);ctx.fill();
-      ctx.save();ctx.beginPath();ctx.arc(cx,cy,r-20,0,Math.PI*2);ctx.strokeStyle='#ffffffa0';ctx.setLineDash([3,10]);ctx.lineWidth=6;ctx.stroke();ctx.restore();
+      for(let i=0;i<16;i++){
+        ctx.beginPath();ctx.moveTo(cx,cy);ctx.arc(cx,cy,r-4,i*Math.PI/8,(i+1)*Math.PI/8);
+        ctx.fillStyle=['#276961','#1d4e4d','#235c5a','#173e43'][i%4];ctx.fill();
+      }
+      ctx.save();ctx.beginPath();ctx.arc(cx,cy,r-20,0,Math.PI*2);ctx.strokeStyle='#f7ca82';ctx.setLineDash([3,10]);ctx.lineWidth=6;ctx.stroke();ctx.restore();
       ctx.fillStyle='white';ctx.textAlign='center';ctx.font='600 25px Arial';ctx.fillText(names[0],cx,cy-r*.46,r*1.52);
       return;
     }
@@ -1019,7 +1021,7 @@
       const level=Number(el.dataset.level), pct=stats.levelPct[level];
       el.querySelector('.summary-value').textContent=`${pct}%`;
       el.querySelector('.bar-fill').style.width=`${pct}%`;
-      el.querySelector('.summary-caption').textContent=`${stats.levelDone[level]} of ${stats.count} topics marked`;
+      el.querySelector('.summary-caption').textContent=`${stats.levelDone[level]} of ${stats.count} topics`;
     });
     window.SYLLABI[activeCourse].chapters.forEach(ch=>[0,1,2].forEach(level=>{
       const el=document.querySelector(`[data-chapter-progress="${activeCourse}:${ch.id}:${level}"]`); if(!el)return;
