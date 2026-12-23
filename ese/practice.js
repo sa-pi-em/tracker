@@ -449,7 +449,7 @@
       root.innerHTML='<p role="status">Loading the ESE paper index…</p>';
       if(!loading)loading=new Promise((resolve,reject)=>{
         const script=document.createElement('script');
-        script.src='ese/data.js?v=ese-review4';
+        script.src='ese/data.js?v=ese-review5';
         script.onload=()=>resolve(window.ESE_DATA);
         script.onerror=reject;
         document.head.append(script);
