@@ -46,7 +46,7 @@
     });
     return {right,wrong,skipped,dropped,marks:Math.round(points*100/3)/100};
   }
-  const scoringKey=p=>p.keys || p.key || p.forum?.key;
+  const scoringKey=p=>p.keys || p.key || p.forum?.key || p.made?.key;
   function solutionNumber(ref,q){
     const size=ref.key.length/ref.starts.length;
     return ref.starts[Math.floor((q-1)/size)]+(q-1)%size;
@@ -156,7 +156,7 @@
       <p class="ese-hint">The timer keeps running if you leave. Your latest attempt per paper stays in this browser only. ${gate()?'Select all correct options for MSQ. Use a decimal point for NAT.':'After submission, see your AI estimate alongside the reference score where available.'}</p>
       <div class="ese-papers">${data.papers.filter(p=>p.sub===sub).map(p=>{
         const a=read(p),done=finished(a),key=scoringKey(p,a);
-        const label=p.keys?'Auto-scored':p.key?'UPSC':p.forum?'GATEFORUM · Unofficial':'AI only';
+        const label=p.keys?'Auto-scored':p.key?'UPSC':p.forum?'GATEFORUM · Unofficial':p.made?'MADE EASY · Unofficial':'AI only';
         const status=!a?'Ready to start':done?(key?grade(a.answers,key).marks+' marks':answered(a)+' answered'):`${answered(a)}/${p.tags.length} answered · In progress`;
         return `<article data-id="${p.id}"><div><h3>${p.year}</h3>
           <span class="ese-status ${p.key?'keyed':''}">${label}</span></div>
@@ -202,11 +202,11 @@
   }
   function scorecards(key,result){
     const {score,differences}=comparison(attempt.answers,key,paper.ai);
-    const source=paper.key?'UPSC':'GATEFORUM';
+    const source=paper.key?'UPSC':paper.forum?'GATEFORUM':'MADE EASY';
     const card=(label,r)=>`<article><h3>${label}</h3>${r?`
       <h2>${r.marks} / ${2*(paper.ai.length-r.dropped)} marks</h2>
       <p>${r.right} correct · ${r.wrong} incorrect · ${r.skipped} skipped · ${r.dropped} unscored</p>`:
-      '<p>No verified UPSC or usable GATEFORUM key available. Only the AI estimate is shown.</p>'}</article>`;
+      '<p>No reference key available. Only the AI estimate is shown.</p>'}</article>`;
     return `<h1>Mock results</h1>
       <div class="ese-papers">${card(result?source+' score':'Reference score',result)}${card('AI score · Estimate',score)}</div>
       <p>${attempt.flags.length} flagged · AI answers may be wrong. A slash means either option earns credit. Unscored questions carry no penalty.</p>
@@ -219,7 +219,7 @@
     view='results';
     full=false;
     const key=scoringKey(paper,attempt);
-    const ref=paper.forum;
+    const ref=paper.forum || paper.made;
     const result=key?grade(attempt.answers,key):null;
     const total=paper.tags.length;
     const active=key||paper.ai;
@@ -228,7 +228,7 @@
       <div class="eyebrow">${paper.year} · ${labels[sub]}${gate()?'':' · Series A'}</div>
       ${paper.ai?scorecards(key,result):`<h1>${result?result.marks+' / '+(paper.keys?100:(total-result.dropped)*2)+' marks':'Mock submitted'}</h1>
       <p>${result?`${result.right} correct · ${result.wrong} incorrect · ${result.skipped} skipped · ${result.dropped} ${ref?'unscored':'dropped'}`:`${answered(attempt)} answered · ${total-answered(attempt)} skipped · Ungraded`} · ${attempt.flags.length} flagged</p>`}
-      ${ref?`<p>Unofficial reference from <a href="${ref.url}" target="_blank" rel="noopener">GATEFORUM Online ↗</a>, matched to Series A. UPSC’s final key may differ.</p>`:''}
+      ${ref?`<p>Unofficial reference from <a href="${ref.url}" target="_blank" rel="noopener">${ref.set?'MADE EASY Set '+ref.set:'GATEFORUM Online'} ↗</a>, matched to Series A. UPSC’s final key may differ. ${Object.values(ref.notes||{}).join(' ')}</p>`:''}
       <div class="ese-row">${btn('review','Review answers',true)}${btn('back','All mocks')}${btn('retake','Retake')}</div>
       ${paper.keys?'<p>Scored with the supplied GATE key. Marks for all count as correct.</p>':paper.key?`<p>Practice score using <a target="_blank" rel="noopener" href="${paper.source}">UPSC’s archived Series A key ↗</a>.</p>`:''}
       ${wrong.length?`<h3>Revisit these topics</h3>${[...new Set(wrong.map(n=>paper.tags[n-1]))].map(tag=>`<div class="ese-references"><b>${topicName(tag)}</b>${wrong.filter(n=>paper.tags[n-1]===tag).map(n=>`<button data-do="review" data-number="${n}">Q${n}</button>`).join('')}</div>`).join('')}`:''}
@@ -322,7 +322,7 @@
   function controls(){
     const exam=view==='exam',review=view==='review';
     const actual=attempt?.answers[q-1],key=scoringKey(paper,attempt);
-    const ref=review && paper.forum;
+    const ref=review && (paper.forum || paper.made);
     const flag=attempt?.flags.includes(q);
     const tag=paper.tags[q-1];
     el('#ese-answered').textContent=attempt?`${answered(attempt)} answered · ${attempt.flags.length} flagged`:'Untimed · '+paper.tags.length+' questions';
@@ -332,7 +332,7 @@
     el('#ese-controls').innerHTML=`
       ${exam && numeric?`<label>Numerical answer <input class="input" id="gate-num" maxlength="30" value="${actual}" placeholder="Enter a number"></label>${btn('clear','Clear')}`:exam?`<div class="ese-options">${['A','B','C','D'].map(a=>`<button data-do="answer" data-value="${a}" aria-label="Answer ${a}" aria-pressed="${actual.includes(a)}">${a}</button>`).join('')}${btn('clear','Clear')}</div>`:''}
       ${review?`<p>Your answer <b>${actual||'Blank'}</b> · ${!key?'No reference key':key[q-1]==='-'?(ref?'Unscored':'Dropped'):'Key <b>'+display+'</b>'}${paper.ai?' · AI estimate <b>'+(paper.ai[q-1]==='-'?'Unscored':paper.ai[q-1])+'</b>':''}${flag?' · Flagged':''}</p>`:''}
-      ${ref?`<p><a href="${ref.url}" target="_blank" rel="noopener">GATEFORUM Online · Q${solutionNumber(ref,q)} ↗</a> · Unofficial</p>`:''}
+      ${ref?`<p><a href="${ref.url}" target="_blank" rel="noopener">${ref.set?'MADE EASY Set '+ref.set:'GATEFORUM Online'} · Q${solutionNumber(ref,q)} ↗</a> · Unofficial</p>`:''}
       ${!exam?`<p>${data.topics[tag[0]][0]} · <b>${topicName(tag)}</b></p>`:''}
       <div class="ese-tools">
         <button class="btn btn-secondary" data-do="prev" ${q===1?'disabled':''}>Previous</button>
@@ -449,7 +449,7 @@
       root.innerHTML='<p role="status">Loading the ESE paper index…</p>';
       if(!loading)loading=new Promise((resolve,reject)=>{
         const script=document.createElement('script');
-        script.src='ese/data.js?v=ese-review2';
+        script.src='ese/data.js?v=ese-review3';
         script.onload=()=>resolve(window.ESE_DATA);
         script.onerror=reject;
         document.head.append(script);

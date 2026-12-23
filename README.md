@@ -30,7 +30,7 @@ Paper I has 100 questions in 120 minutes. Paper II has 150 questions in 180 minu
 
 ESE mocks use verified archived UPSC Series A keys first, then unofficial [GATEFORUM Online](https://gateforumonline.com/ese-papers/) keys mapped to Series A. Review links to the source PDF and gives the corresponding GATEFORUM question number. Previously entered custom keys are ignored.
 
-All 20 papers have a separate AI estimate. Only that estimate is available for GS 2021, E&T 2023 and both papers in 2025 and 2026. Either option in a slash-separated pair earns credit. Practice scores award 2 marks for a correct answer and deduct 2/3 for an incorrect one. Blank and excluded items score zero.
+All 20 papers have a separate AI estimate. MADE EASY supplies the remaining references for GS 2021, E&T 2023 and both papers in 2025 and 2026. These unofficial solutions are mapped to Series A. Either option in a slash-separated pair earns credit. Practice scores award 2 marks for a correct answer and deduct 2/3 for an incorrect one. Blank and excluded items score zero.
 
 ## Event reminders
 

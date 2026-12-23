@@ -56,15 +56,22 @@ test('Scoring deducts one third, excludes drops, and rounds only the total',()=>
   for(const p of data.papers.filter(p=>p.key))assert.equal(grade([...p.key],p.key).marks,2*p.tags.length);
 });
 
-test('ESE references use UPSC first and only GATEFORUM as fallback',()=>{
+test('ESE references use UPSC first and GATEFORUM before MADE EASY',()=>{
   const get=id=>data.papers.find(p=>p.id===id).forum;
   assert.equal(data.papers.filter(p=>p.key).length,5);
   assert.equal(data.papers.filter(p=>p.forum).length,9);
-  assert.deepEqual(data.papers.filter(p=>!scoringKey(p)).map(p=>p.id).sort(),
+  assert.deepEqual(data.papers.filter(p=>p.made).map(p=>p.id).sort(),
     ['2021-gs','2023-ec','2025-ec','2025-gs','2026-ec','2026-gs']);
   for(const p of data.papers){
     assert.ok(!p.provisional);
-    assert.equal(scoringKey(p,{key:'A'}),p.key||p.forum?.key);
+    assert.equal(scoringKey(p,{key:'A'}),p.key||p.forum?.key||p.made?.key);
+    assert.equal([p.key,p.forum,p.made].filter(Boolean).length,1);
+    if(p.made){
+      assert.equal(p.made.key.length,p.tags.length);
+      for(const v of p.made.key)assert.match(v,/^(?:[ABCD](?:\/[ABCD])?|-)$/);
+      const nums=p.tags.map((_,i)=>i+1);
+      assert.deepEqual(nums.map(n=>solutionNumber(p.made,n)).sort((a,b)=>a-b),nums);
+    }
     if(!p.forum)continue;
     assert.equal(new URL(p.forum.url).hostname,'gateforumonline.com');
     assert.equal(p.forum.key.length,p.tags.length);
