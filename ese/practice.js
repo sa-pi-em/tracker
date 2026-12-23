@@ -117,12 +117,16 @@
     const topics=list.flatMap(c=>[...c.children.values()]).sort(sortByCount);
     const rows=mode==='topics'?topics:list;
     const total=list.reduce((n,c)=>n+c.count,0);
+    const missing=gate()?[]:list.flatMap(c=>Object.entries(data.topics[c.id][1])
+      .filter(([code])=>!c.children.has(code))
+      .map(([,name])=>`<li><b>${c.name}</b> · ${name}</li>`));
     return `<section class="panel ese-priorities">
       <div class="panel-heading"><div><h2>${labels[sub]}</h2><p>${total.toLocaleString('en-IN')} questions · ${2027-Math.min(years,count())}–2026 · Ranked by frequency</p></div>
         <select id="ese-years" class="select-control" aria-label="Years included">${[...new Set([count(),5,3,1].filter(y=>y<=count()))].map(y=>`<option value="${y}" ${y===Math.min(years,count())?'selected':''}>${y===1?'2026 only':'Last '+y+' years'}</option>`).join('')}</select>
       </div>
       <div class="ese-tools">${tabs('mode',[['chapters','Chapters'],['topics','Topics']],mode)}
-        <details class="ese-method"><summary>How priorities work</summary><p>Each question has one estimated primary topic. Higher counts rank first, with ties broken by years represented, then name. Topic boundaries can overlap. These are historical frequencies, not predictions.</p></details>
+        <details class="ese-method"><summary>How priorities work</summary><p>Each question counts once under its primary topic. Ties are sorted by years represented, then name. Past frequency cannot predict the next paper.</p>
+        ${gate()?'':`<p>Fieldnote groups questions by the main skill tested using the <a target="_blank" rel="noopener" href="Notif-ESEP-2027-Engl-160926.pdf#page=${sub==='gs'?42:48}">UPSC ESE 2027 syllabus ↗</a>. Some questions span multiple topics. ${sub==='gs'?'UPSC specifies 5–15% of Paper I marks for each of the ten areas.':''}</p>`}</details>
       </div>
       <p class="ese-hint">Expand a row to see its questions. Select a question number to practise without a timer.</p>
       <div class="ese-ranking">${rows.map((item,index)=>`
@@ -134,6 +138,8 @@
             <span class="ese-count"><b>${item.count} Q</b><small>${(100*item.count/total).toFixed(1)}% · ${item.years.size}/${Math.min(years,count())} yr</small></span>
             <span class="ese-chevron">⌄</span></summary>
         </details>`).join('')}</div>
+      ${missing.length?`<details class="ese-method"><summary>Other syllabus topics (${missing.length})</summary>
+        <p>No question in the selected years was assigned primarily to these topics. They remain part of the syllabus.</p><ul>${missing.join('')}</ul></details>`:''}
     </section>`;
   }
   function expand(e){
@@ -470,7 +476,7 @@
     if(!data){
       root.innerHTML='<p role="status">Loading past papers…</p>';
       if(!loading)loading=Promise.all([
-        loadIndex('ese/data.js?v=ese-review5','ESE_DATA'),
+        loadIndex('ese/data.js?v=ese-syllabus1','ESE_DATA'),
         loadIndex('ese/gate.js?v=1','GATE_DATA')
       ]);
       try{[data]=await loading;}catch{

@@ -125,3 +125,19 @@ test('Every ESE mock compares independent AI and reference scores',()=>{
   assert.deepEqual(result.differences,[2]);
   assert.equal(result.score.marks,0.67);
 });
+
+test('ESE priority tags map to all 168 tracker topics in the right paper',()=>{
+  require('../syllabus.js');
+  const chapters=window.SYLLABI.ese.chapters;
+  const groups=Object.entries(data.topics);
+  assert.equal(groups.length,22);
+  const topics=groups.flatMap(([,v])=>Object.values(v[1]));
+  assert.equal(topics.length,168);
+  assert.deepEqual(topics.sort(),chapters.flatMap(c=>c.topics).sort());
+  for(const p of data.papers){
+    for(const code of p.tags)assert.equal(code[0]<'m',p.sub==='ec');
+  }
+  for(const [id,n,code] of [['2026-ec',112,'cb'],['2025-ec',50,'e1'],['2025-ec',131,'kd'],['2023-gs',66,'o6']]){
+    assert.equal(data.papers.find(p=>p.id===id).tags[n-1],code);
+  }
+});
