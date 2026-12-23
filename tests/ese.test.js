@@ -56,15 +56,15 @@ test('Scoring deducts one third, excludes drops, and rounds only the total',()=>
   for(const p of data.papers.filter(p=>p.key))assert.equal(grade([...p.key],p.key).marks,2*p.tags.length);
 });
 
-test('ESE references use UPSC first and GATEFORUM before MADE EASY',()=>{
+test('ESE references use UPSC first and MADE EASY before GATEFORUM',()=>{
   const get=id=>data.papers.find(p=>p.id===id).forum;
   assert.equal(data.papers.filter(p=>p.key).length,5);
-  assert.equal(data.papers.filter(p=>p.forum).length,9);
-  assert.deepEqual(data.papers.filter(p=>p.made).map(p=>p.id).sort(),
-    ['2021-gs','2023-ec','2025-ec','2025-gs','2026-ec','2026-gs']);
+  assert.equal(data.papers.filter(p=>p.forum).length,3);
+  assert.deepEqual(data.papers.filter(p=>p.forum).map(p=>p.id).sort(),
+    ['2017-gs','2018-ec','2018-gs']);
   for(const p of data.papers){
     assert.ok(!p.provisional);
-    assert.equal(scoringKey(p,{key:'A'}),p.key||p.forum?.key||p.made?.key);
+    assert.equal(scoringKey(p,{key:'A'}),p.key||p.made?.key||p.forum?.key);
     assert.equal([p.key,p.forum,p.made].filter(Boolean).length,1);
     if(p.made){
       assert.equal(p.made.key.length,p.tags.length);
@@ -78,11 +78,13 @@ test('ESE references use UPSC first and GATEFORUM before MADE EASY',()=>{
     const numbered=p.tags.map((_,i)=>i+1);
     assert.deepEqual(numbered.map(q=>solutionNumber(p.forum,q)).sort((x,y)=>x-y),numbered);
   }
-  assert.equal(solutionNumber(get('2019-gs'),31),11);
   assert.equal(solutionNumber(get('2018-gs'),14),94);
-  assert.equal(solutionNumber(get('2019-ec'),79),139);
-  assert.equal(get('2019-ec').key[95],'A/D');
-  assert.equal(get('2024-ec').key[46],'C/D');
+  const made=data.papers.find(p=>p.id==='2024-ec').made;
+  assert.equal(solutionNumber(made,47),17);
+  assert.equal(made.key[46],'C/D');
+  const both={made,forum:get('2018-gs')};
+  assert.equal(scoringKey(both),made.key);
+  assert.equal(scoringKey({...both,key:'A'}),'A');
   const {comparison}=require('../ese/practice.js');
   const r=comparison(['D'],['C/D'],['A/D']);
   assert.equal(r.score.marks,2);

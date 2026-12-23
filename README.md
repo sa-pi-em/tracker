@@ -28,9 +28,9 @@ The priority list uses one estimated primary topic for each question, based on t
 
 Paper I has 100 questions in 120 minutes. Paper II has 150 questions in 180 minutes. Leaving the page keeps the deadline running. Only the latest attempt per paper is saved in this browser, separately for guests and each signed-in account. Attempts are excluded from cloud sync and tracker backups. Delete an attempt from Timed mocks to clear it.
 
-ESE mocks use verified archived UPSC Series A keys first, then unofficial [GATEFORUM Online](https://gateforumonline.com/ese-papers/) keys mapped to Series A. Review links to the source PDF and gives the corresponding GATEFORUM question number. Previously entered custom keys are ignored.
+ESE mocks use archived UPSC keys first, then MADE EASY, then GATEFORUM. Coaching keys are unofficial and mapped to Series A. AI estimates are separate and serve as a fallback when a paper has no reference. Previously entered custom keys are ignored.
 
-All 20 papers have a separate AI estimate. MADE EASY supplies the remaining references for GS 2021, E&T 2023 and both papers in 2025 and 2026. These unofficial solutions are mapped to Series A. Either option in a slash-separated pair earns credit. Practice scores award 2 marks for a correct answer and deduct 2/3 for an incorrect one. Blank and excluded items score zero.
+All 20 papers have a separate AI estimate. GATEFORUM covers 2017 GS and both 2018 papers. Either option in a slash-separated pair earns credit. Practice scores award 2 marks for a correct answer and deduct 2/3 for an incorrect one. Blank and excluded items score zero.
 
 ## Event reminders
 
