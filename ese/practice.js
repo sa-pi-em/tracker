@@ -148,6 +148,18 @@
       ${nums.map(n=>`<button data-do="browse" data-value="${id}" data-number="${n}">Q${n}</button>`).join('')}</div>`).join('')}
       </details>`).join('')}</div>`);
   }
+  function mockStatus(p,a){
+    if(!a)return 'Ready to start';
+    if(!finished(a))return `${answered(a)}/${p.tags.length} answered · In progress`;
+    const score=key=>{
+      const result=grade(a.answers,key);
+      return `${result.marks} / ${p.keys?100:2*(key.length-result.dropped)}`;
+    };
+    const key=scoringKey(p);
+    if(p.keys)return score(key)+' marks';
+    const reference=key?'Reference '+score(key):'';
+    return [reference,p.ai?'AI estimate '+score(p.ai):''].filter(Boolean).join(' · ') || 'Submitted';
+  }
   function mocks(){
     const gs=sub==='gs';
     return `<section class="panel">
@@ -155,9 +167,9 @@
       <p>${gate()?'65 questions · 3 hours · 100 marks · MCQ −⅓ of question marks for wrong answers · No penalty for MSQ or NAT · MTA gives full marks':'Series A · '+(gs?'100 questions · 2 hours · 200':'150 questions · 3 hours · 300')+' marks · +2 correct · −⅔ incorrect · 0 blank'}</p></div></div>
       <p class="ese-hint">The timer keeps running if you leave. Your latest attempt per paper stays in this browser only. ${gate()?'Select all correct options for MSQ. Use a decimal point for NAT.':'After submission, see your AI estimate alongside the reference score where available.'}</p>
       <div class="ese-papers">${data.papers.filter(p=>p.sub===sub).map(p=>{
-        const a=read(p),done=finished(a),key=scoringKey(p,a);
+        const a=read(p),done=finished(a);
         const label=p.keys?'Auto-scored':p.key?'UPSC':p.made?'MADE EASY · Unofficial':p.forum?'GATEFORUM · Unofficial':'AI only';
-        const status=!a?'Ready to start':done?(key?grade(a.answers,key).marks+' marks':answered(a)+' answered'):`${answered(a)}/${p.tags.length} answered · In progress`;
+        const status=mockStatus(p,a);
         return `<article data-id="${p.id}"><div><h3>${p.year}</h3>
           <span class="ese-status ${p.key?'keyed':''}">${label}</span></div>
           <p>${status}</p><div class="ese-row">${btn('start',!a?'Start mock':done?'Results':'Resume',true)}
@@ -441,20 +453,27 @@
     leave();
     section=next;
   }
+  function loadIndex(src,name){
+    if(window[name])return Promise.resolve(window[name]);
+    return new Promise((resolve,reject)=>{
+      const script=document.createElement('script');
+      script.src=src;
+      script.onload=()=>window[name]?resolve(window[name]):reject(new Error(name));
+      script.onerror=reject;
+      document.head.append(script);
+    });
+  }
   async function open(container,user,toast){
     if(root && account===user && data)return;
     leave();
     root=container;account=user;notify=toast;
     if(!data){
-      root.innerHTML='<p role="status">Loading the ESE paper index…</p>';
-      if(!loading)loading=new Promise((resolve,reject)=>{
-        const script=document.createElement('script');
-        script.src='ese/data.js?v=ese-review5';
-        script.onload=()=>resolve(window.ESE_DATA);
-        script.onerror=reject;
-        document.head.append(script);
-      });
-      try{data=await loading;}catch{
+      root.innerHTML='<p role="status">Loading past papers…</p>';
+      if(!loading)loading=Promise.all([
+        loadIndex('ese/data.js?v=ese-review5','ESE_DATA'),
+        loadIndex('ese/gate.js?v=1','GATE_DATA')
+      ]);
+      try{[data]=await loading;}catch{
         loading=null;
         if(root)root.innerHTML='<p>Could not load the index. Reopen Practice to retry.</p>';
         return;
