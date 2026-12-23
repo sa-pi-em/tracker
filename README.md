@@ -26,11 +26,11 @@ Open [Study priorities](https://sa-pi-em.github.io/tracker/#ese) or [Timed mocks
 
 The priority list uses one estimated primary topic for each question, based on the scanned text and manual categorization. Boundaries between subjects are approximate. The year filter counts the most recent papers in each series. Open a chapter and topic for the individual question references.
 
-Paper I has 100 questions in 120 minutes. Paper II has 150 questions in 180 minutes. Leaving the page keeps the deadline running. Only the latest attempt per paper is saved in this browser, separately for guests and each signed-in account. Attempts and any personal answer keys are excluded from cloud sync and tracker backups. Delete an attempt from Timed mocks to clear it.
+Paper I has 100 questions in 120 minutes. Paper II has 150 questions in 180 minutes. Leaving the page keeps the deadline running. Only the latest attempt per paper is saved in this browser, separately for guests and each signed-in account. Attempts are excluded from cloud sync and tracker backups. Delete an attempt from Timed mocks to clear it.
 
-Where an archived UPSC key was verified, the results link to that Series A source. The 2026 mocks estimate scores using the supplied MADE EASY solutions for GS Set D and E&T Set C. Review shows the corresponding question and PDF answer page. The estimates exclude GS Q85 and E&T Q30 and Q138 because the source gives no option. GS Q73 uses the printed B with an ambiguity warning.
+ESE mocks use verified archived UPSC Series A keys first, then unofficial [GATEFORUM Online](https://gateforumonline.com/ese-papers/) keys mapped to Series A. Review links to the source PDF and gives the corresponding GATEFORUM question number. Previously entered custom keys are ignored.
 
-For papers without a verified UPSC key, you can supply your own Series A key after submission. It takes precedence over provisional scoring. Use A–D in question order and a dash for excluded items. Practice scores award 2 marks for a correct answer and deduct 2/3 for an incorrect one. Blank and excluded items score zero.
+All 20 papers have a separate AI estimate. Only that estimate is available for GS 2021, E&T 2023 and both papers in 2025 and 2026. Either option in a slash-separated pair earns credit. Practice scores award 2 marks for a correct answer and deduct 2/3 for an incorrect one. Blank and excluded items score zero.
 
 ## Event reminders
 

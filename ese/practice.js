@@ -46,7 +46,7 @@
     });
     return {right,wrong,skipped,dropped,marks:Math.round(points*100/3)/100};
   }
-  const scoringKey=(p,a)=>p.keys || p.key || a?.key || p.provisional?.key;
+  const scoringKey=p=>p.keys || p.key || p.forum?.key;
   function solutionNumber(ref,q){
     const size=ref.key.length/ref.starts.length;
     return ref.starts[Math.floor((q-1)/size)]+(q-1)%size;
@@ -74,8 +74,7 @@
       const a=JSON.parse(localStorage.getItem(storage(p)));
       if(a && Array.isArray(a.answers) && a.answers.length===p.tags.length &&
         a.answers.every(x=>typeof x==='string' && (p.keys?/^[A-D0-9.+-]{0,30}$/.test(x):['','A','B','C','D'].includes(x))) &&
-        Array.isArray(a.flags) && Number.isFinite(a.end) && Number.isInteger(a.q) && a.q>=1 && a.q<=p.tags.length &&
-        (!a.key || (typeof a.key==='string' && a.key.length===p.tags.length && /^[A-D-]+$/.test(a.key))))return a;
+        Array.isArray(a.flags) && Number.isFinite(a.end) && Number.isInteger(a.q) && a.q>=1 && a.q<=p.tags.length ){delete a.key;return a;}
     }catch{}
     return null;
   }
@@ -154,10 +153,10 @@
     return `<section class="panel">
       <div class="panel-heading"><div><h2>${labels[sub]}</h2>
       <p>${gate()?'65 questions · 3 hours · 100 marks · MCQ −⅓ of question marks for wrong answers · No penalty for MSQ or NAT · MTA gives full marks':'Series A · '+(gs?'100 questions · 2 hours · 200':'150 questions · 3 hours · 300')+' marks · +2 correct · −⅔ incorrect · 0 blank'}</p></div></div>
-      <p class="ese-hint">The timer keeps running if you leave. Your latest attempt per paper stays in this browser only. ${gate()?'Select all correct options for MSQ. Use a decimal point for NAT.':'After submission, compare your AI score with the available reference key or add your own.'}</p>
+      <p class="ese-hint">The timer keeps running if you leave. Your latest attempt per paper stays in this browser only. ${gate()?'Select all correct options for MSQ. Use a decimal point for NAT.':'After submission, see your AI estimate alongside the reference score where available.'}</p>
       <div class="ese-papers">${data.papers.filter(p=>p.sub===sub).map(p=>{
         const a=read(p),done=finished(a),key=scoringKey(p,a);
-        const label=p.keys||p.key?'Auto-scored':a?.key?'Your key':p.provisional?'Provisional · '+(p.provisional.provider||'MADE EASY'):p.ai?'AI estimate':'Self-scored';
+        const label=p.keys?'Auto-scored':p.key?'UPSC':p.forum?'GATEFORUM · Unofficial':'AI only';
         const status=!a?'Ready to start':done?(key?grade(a.answers,key).marks+' marks':answered(a)+' answered'):`${answered(a)}/${p.tags.length} answered · In progress`;
         return `<article data-id="${p.id}"><div><h3>${p.year}</h3>
           <span class="ese-status ${p.key?'keyed':''}">${label}</span></div>
@@ -197,20 +196,20 @@
   function comparison(answers,key,ai){
     const differences=[];
     if(key)for(let i=0;i<ai.length;i++){
-      if(ai[i]!=='-' && key[i]!=='-' && !matches(ai[i],key[i]))differences.push(i+1);
+      if(ai[i]!=='-' && key[i]!=='-' && !ai[i].split('/').some(choice=>matches(choice,key[i])))differences.push(i+1);
     }
     return {score:grade(answers,ai),differences};
   }
   function scorecards(key,result){
     const {score,differences}=comparison(attempt.answers,key,paper.ai);
-    const source=paper.key?'UPSC':attempt.key?'Your key':paper.provisional?.provider||'MADE EASY';
+    const source=paper.key?'UPSC':'GATEFORUM';
     const card=(label,r)=>`<article><h3>${label}</h3>${r?`
       <h2>${r.marks} / ${2*(paper.ai.length-r.dropped)} marks</h2>
       <p>${r.right} correct · ${r.wrong} incorrect · ${r.skipped} skipped · ${r.dropped} unscored</p>`:
-      '<p>No reference key available. Add a Series A key below to compare scores.</p>'}</article>`;
+      '<p>No verified UPSC or usable GATEFORUM key available. Only the AI estimate is shown.</p>'}</article>`;
     return `<h1>Mock results</h1>
       <div class="ese-papers">${card(result?source+' score':'Reference score',result)}${card('AI score · Estimate',score)}</div>
-      <p>${attempt.flags.length} flagged · AI answers may be wrong. Check differences against UPSC’s final key. Unscored questions carry no penalty.</p>
+      <p>${attempt.flags.length} flagged · AI answers may be wrong. A slash means either option earns credit. Unscored questions carry no penalty.</p>
       ${differences.length?`<details class="ese-key"><summary>Keys disagree on ${differences.length} questions</summary>
       <div class="ese-references">${differences.map(n=>`<button data-do="review" data-number="${n}">Q${n} · ${key[n-1]} vs AI ${paper.ai[n-1]}</button>`).join('')}</div></details>`:''}
       <details class="ese-key"><summary>AI answer key · Series A</summary>
@@ -220,7 +219,7 @@
     view='results';
     full=false;
     const key=scoringKey(paper,attempt);
-    const ref=!attempt.key && paper.provisional;
+    const ref=paper.forum;
     const result=key?grade(attempt.answers,key):null;
     const total=paper.tags.length;
     const active=key||paper.ai;
@@ -229,16 +228,9 @@
       <div class="eyebrow">${paper.year} · ${labels[sub]}${gate()?'':' · Series A'}</div>
       ${paper.ai?scorecards(key,result):`<h1>${result?result.marks+' / '+(paper.keys?100:(total-result.dropped)*2)+' marks':'Mock submitted'}</h1>
       <p>${result?`${result.right} correct · ${result.wrong} incorrect · ${result.skipped} skipped · ${result.dropped} ${ref?'unscored':'dropped'}`:`${answered(attempt)} answered · ${total-answered(attempt)} skipped · Ungraded`} · ${attempt.flags.length} flagged</p>`}
-      ${ref?`<p><b>Provisional score</b> using ${ref.provider||'MADE EASY'} Set ${ref.set}, matched to Series A. UPSC’s final key may differ.
-        ${[...key].flatMap((v,i)=>v==='-'?['Q'+(i+1)]:[]).join(' and ')} excluded. ${ref.provider?'Q24 accepts B or D.':''}
-        ${Object.entries(ref.notes||{}).map(([n,note])=>'Q'+n+' · '+note).join(' ')}</p>`:''}
+      ${ref?`<p>Unofficial reference from <a href="${ref.url}" target="_blank" rel="noopener">GATEFORUM Online ↗</a>, matched to Series A. UPSC’s final key may differ.</p>`:''}
       <div class="ese-row">${btn('review','Review answers',true)}${btn('back','All mocks')}${btn('retake','Retake')}</div>
-      ${paper.keys?'<p>Scored with the supplied GATE key. Marks for all count as correct.</p>':paper.key?`<p>Practice score using <a target="_blank" rel="noopener" href="${paper.source}">UPSC’s archived Series A key ↗</a>.</p>`:`
-      <details class="ese-key" ${key?'':'open'}><summary>${attempt.key?'Edit your answer key':'Score with your own answer key'}</summary>
-        <p>Paste ${total} Series A answers in order (A–D). Spaces and line breaks are fine. Use a dash for a dropped question.</p>
-        <textarea class="input" aria-label="Series A answer key" rows="4" maxlength="1000" spellcheck="false">${attempt.key||''}</textarea>
-        ${btn('score','Calculate score')}${attempt.key?btn('unscore',paper.provisional?'Restore provisional key':'Remove key'):''}
-      </details>`}
+      ${paper.keys?'<p>Scored with the supplied GATE key. Marks for all count as correct.</p>':paper.key?`<p>Practice score using <a target="_blank" rel="noopener" href="${paper.source}">UPSC’s archived Series A key ↗</a>.</p>`:''}
       ${wrong.length?`<h3>Revisit these topics</h3>${[...new Set(wrong.map(n=>paper.tags[n-1]))].map(tag=>`<div class="ese-references"><b>${topicName(tag)}</b>${wrong.filter(n=>paper.tags[n-1]===tag).map(n=>`<button data-do="review" data-number="${n}">Q${n}</button>`).join('')}</div>`).join('')}`:''}
       <h3>Answer sheet${paper.ai?(key?' · Reference key':' · AI estimate'):''}</h3>${palette()}
     </section>`;
@@ -250,7 +242,7 @@
     return `<div class="ese-grid">${paper.tags.map((_,i)=>{
       const a=attempt?.answers[i],flag=attempt?.flags.includes(i+1);
       const state=review && key && key[i]==='-'?'dropped':review && key?.[i]?.[1]==='MTA'?'correct':!a?'blank':review && key?(matches(a,key[i])?'correct':'wrong'):'answered';
-      const label=state==='dropped' && paper.provisional && !attempt.key?'unscored':state;
+      const label=state==='dropped' && !paper.key && paper.ai?'unscored':state;
       return `<button data-do="${view==='results'?'review':'jump'}" data-number="${i+1}" class="${state} ${flag?'flagged':''}" aria-label="Question ${i+1}, ${label}${flag?', flagged':''}" ${i+1===q && view!=='results'?'aria-current="true"':''}>${i+1}${review?' · '+(a||'–'):''}</button>`;
     }).join('')}</div>`;
   }
@@ -330,7 +322,7 @@
   function controls(){
     const exam=view==='exam',review=view==='review';
     const actual=attempt?.answers[q-1],key=scoringKey(paper,attempt);
-    const ref=review && !attempt.key && paper.provisional;
+    const ref=review && paper.forum;
     const flag=attempt?.flags.includes(q);
     const tag=paper.tags[q-1];
     el('#ese-answered').textContent=attempt?`${answered(attempt)} answered · ${attempt.flags.length} flagged`:'Untimed · '+paper.tags.length+' questions';
@@ -340,7 +332,7 @@
     el('#ese-controls').innerHTML=`
       ${exam && numeric?`<label>Numerical answer <input class="input" id="gate-num" maxlength="30" value="${actual}" placeholder="Enter a number"></label>${btn('clear','Clear')}`:exam?`<div class="ese-options">${['A','B','C','D'].map(a=>`<button data-do="answer" data-value="${a}" aria-label="Answer ${a}" aria-pressed="${actual.includes(a)}">${a}</button>`).join('')}${btn('clear','Clear')}</div>`:''}
       ${review?`<p>Your answer <b>${actual||'Blank'}</b> · ${!key?'No reference key':key[q-1]==='-'?(ref?'Unscored':'Dropped'):'Key <b>'+display+'</b>'}${paper.ai?' · AI estimate <b>'+(paper.ai[q-1]==='-'?'Unscored':paper.ai[q-1])+'</b>':''}${flag?' · Flagged':''}</p>`:''}
-      ${ref?`<p>Provisional · ${ref.provider||'MADE EASY'} Set ${ref.set} · Q${solutionNumber(ref,q)} · PDF p. ${ref.pages[q-1]}${ref.notes?.[q]?'<br>'+ref.notes[q]:''}</p>`:''}
+      ${ref?`<p><a href="${ref.url}" target="_blank" rel="noopener">GATEFORUM Online · Q${solutionNumber(ref,q)} ↗</a> · Unofficial</p>`:''}
       ${!exam?`<p>${data.topics[tag[0]][0]} · <b>${topicName(tag)}</b></p>`:''}
       <div class="ese-tools">
         <button class="btn btn-secondary" data-do="prev" ${q===1?'disabled':''}>Previous</button>
@@ -413,14 +405,6 @@
         if(confirm(`Submit now? ${answered(attempt)} answered, ${attempt.answers.length-answered(attempt)} blank, ${attempt.flags.length} flagged. Answers will be locked.`))finish();
         else tick();
         break;
-      case 'score':{
-        const key=el('textarea').value.replace(/\s/g,'').toUpperCase();
-        if(!/^[A-D-]+$/.test(key) || key.length!==paper.tags.length || !/[A-D]/.test(key)){
-          notify('Enter exactly '+paper.tags.length+' answers using A–D or a dash.');return;
-        }
-        attempt.key=key;save();results();break;
-      }
-      case 'unscore':delete attempt.key;save();results();break;
     }
   }
   function input(e){
@@ -465,7 +449,7 @@
       root.innerHTML='<p role="status">Loading the ESE paper index…</p>';
       if(!loading)loading=new Promise((resolve,reject)=>{
         const script=document.createElement('script');
-        script.src='ese/data.js?v=20261220-ai';
+        script.src='ese/data.js?v=ese-review2';
         script.onload=()=>resolve(window.ESE_DATA);
         script.onerror=reject;
         document.head.append(script);

@@ -56,36 +56,30 @@ test('Scoring deducts one third, excludes drops, and rounds only the total',()=>
   for(const p of data.papers.filter(p=>p.key))assert.equal(grade([...p.key],p.key).marks,2*p.tags.length);
 });
 
-test('2026 Series A keys match the supplied MADE EASY answers in source order',()=>{
-  for(const [sub,set,answers,excluded] of [
-    ['gs','D','CDBBACBCBCBABBACBBCDDDBB*CABCAAADDBBCDACCBABBBDCDCABDABDACABABDCBDDDCAAABCBCDDADCDDDDDDADDBCCADDCADA',[85]],
-    ['ec','C','AD*CCADCBCBACDDCDBCBCACDCDDBDCAAABCDABBDCBCDCBDADDDBDCAAACBCAADBCDBABBCDDBCBBBBADCCADCBDAACBADCDCABABADADBDADCDABCCCCBAADCBDDDDCBDDACB*CBABBCAAAABABDD',[30,138]]
-  ]){
-    const paper=data.papers.find(p=>p.id==='2026-'+sub);
-    const ref=paper.provisional;
-    assert.equal(ref.set,set);
-    const key=scoringKey(paper);
-    assert.equal(key.length,answers.length);
-    const source=[];
-    for(let i=0;i<key.length;i++){
-      const n=solutionNumber(ref,i+1);
-      source[n-1]=key[i];
-      assert.ok(Number.isInteger(ref.pages[i]) && ref.pages[i]>=3);
-    }
-    assert.equal(source.join(''),answers.replaceAll('*','-'));
-    assert.deepEqual([...key].flatMap((v,i)=>v==='-'?[i+1]:[]),excluded);
-    const result=grade([...key.replaceAll('-','D')],key);
-    assert.equal(result.wrong,0);
-    assert.equal(result.marks,sub==='gs'?198:296);
-    const custom='A'.repeat(key.length);
-    assert.equal(scoringKey(paper,{key:custom}),custom);
-    assert.equal(scoringKey(paper,{}),key);
-    if(sub==='gs'){
-      assert.equal(solutionNumber(ref,73),3);
-      assert.equal(key[72],'B');
-      assert.match(ref.notes[73],/ambigu|possible/);
-    }
+test('ESE references use UPSC first and only GATEFORUM as fallback',()=>{
+  const get=id=>data.papers.find(p=>p.id===id).forum;
+  assert.equal(data.papers.filter(p=>p.key).length,5);
+  assert.equal(data.papers.filter(p=>p.forum).length,9);
+  assert.deepEqual(data.papers.filter(p=>!scoringKey(p)).map(p=>p.id).sort(),
+    ['2021-gs','2023-ec','2025-ec','2025-gs','2026-ec','2026-gs']);
+  for(const p of data.papers){
+    assert.ok(!p.provisional);
+    assert.equal(scoringKey(p,{key:'A'}),p.key||p.forum?.key);
+    if(!p.forum)continue;
+    assert.equal(new URL(p.forum.url).hostname,'gateforumonline.com');
+    assert.equal(p.forum.key.length,p.tags.length);
+    const numbered=p.tags.map((_,i)=>i+1);
+    assert.deepEqual(numbered.map(q=>solutionNumber(p.forum,q)).sort((x,y)=>x-y),numbered);
   }
+  assert.equal(solutionNumber(get('2019-gs'),31),11);
+  assert.equal(solutionNumber(get('2018-gs'),14),94);
+  assert.equal(solutionNumber(get('2019-ec'),79),139);
+  assert.equal(get('2019-ec').key[95],'A/D');
+  assert.equal(get('2024-ec').key[46],'C/D');
+  const {comparison}=require('../ese/practice.js');
+  const r=comparison(['D'],['C/D'],['A/D']);
+  assert.equal(r.score.marks,2);
+  assert.deepEqual(r.differences,[]);
 });
 
 global.window={};
@@ -107,28 +101,10 @@ test('GATE accepts alternatives, gives MTA and penalizes only MCQ errors',()=>{
   assert.equal(grade(['','A','5',''],keys).marks,1);
 });
 
-test('2023–25 GS exclusions and alternative answers',()=>{
-  for(const [year,excluded] of [[2023,78],[2024,44],[2025,34]]){
-    const p=data.papers.find(p=>p.id===year+'-gs');
-    const key=scoringKey(p);
-    assert.equal(key.length,100);
-    assert.equal(key[excluded-1],'-');
-    const answers=[...key].map(x=>x[0]);
-    assert.equal(grade(answers,key).marks,198);
-    if(year===2024){
-      for(const [value,marks] of [['B',198],['D',198],['A',195.33],['',196]]){
-        answers[23]=value;
-        assert.equal(grade(answers,key).marks,marks);
-      }
-    }
-    if(year===2025)assert.equal(solutionNumber(p.provisional,34),94);
-  }
-});
-
 test('Every ESE mock compares independent AI and reference scores',()=>{
   const {comparison}=require('../ese/practice.js');
   for(const p of data.papers){
-    assert.match(p.ai,/^[ABCD-]+$/);
+    for(const item of p.ai)assert.match(item,/^(?:[ABCD](?:\/[ABCD])?|-)$/);
     assert.equal(p.ai.length,p.tags.length);
     const blank=Array(p.tags.length).fill('');
     const {score,differences}=comparison(blank,undefined,p.ai);
