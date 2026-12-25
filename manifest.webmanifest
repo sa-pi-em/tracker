@@ -4,16 +4,16 @@
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
-  "background_color": "#f6f2e8",
-  "theme_color": "#11393c",
+  "background_color": "#fff8e7",
+  "theme_color": "#fff8e7",
   "icons": [
     {
-      "src": "assets/fieldnote-192.png",
+      "src": "assets/fieldnote-192.png?v=pixel1",
       "sizes": "192x192",
       "type": "image/png"
     },
     {
-      "src": "assets/fieldnote-512.png",
+      "src": "assets/fieldnote-512.png?v=pixel1",
       "sizes": "512x512",
       "type": "image/png"
     }

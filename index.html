@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#f6f2e8">
+  <meta name="theme-color" content="#fff8e7">
   <script>
     // Apply the saved appearance before the first paint, even on a slow connection.
     (() => {
@@ -16,7 +16,7 @@
       function applyTheme(value) {
         const dark = value === 'dark';
         document.documentElement.dataset.theme = value;
-        document.querySelector('meta[name="theme-color"]').content = dark ? '#101e20' : '#f6f2e8';
+        document.querySelector('meta[name="theme-color"]').content = dark ? '#211d37' : '#fff8e7';
         const toggle = document.getElementById('theme-toggle');
         if (toggle) {
           toggle.setAttribute('aria-checked', String(dark));
@@ -36,14 +36,14 @@
   </script>
   <meta name="description" content="Track your GATE EC, GATE DA and UPSC ESE E&amp;T syllabus, exam dates and calendar events.">
   <title>Fieldnote — GATE &amp; UPSC ESE</title>
-  <link rel="icon" href="assets/fieldnote.svg?v=express1" type="image/svg+xml">
-  <link rel="manifest" href="manifest.webmanifest?v=express1">
-  <link rel="apple-touch-icon" href="assets/fieldnote-192.png?v=express1">
+  <link rel="icon" href="assets/fieldnote.svg?v=pixel1" type="image/svg+xml">
+  <link rel="manifest" href="manifest.webmanifest?v=pixel1">
+  <link rel="apple-touch-icon" href="assets/fieldnote-192.png?v=pixel1">
   <link rel="preload" as="font" type="font/woff2" href="assets/dm-sans-normal.woff2" crossorigin>
-  <link rel="preload" as="image" href="assets/express.webp">
-  <link rel="stylesheet" href="styles.css?v=express1">
+  <link rel="preload" as="font" type="font/ttf" href="assets/jersey10.ttf" crossorigin>
+  <link rel="stylesheet" href="styles.css?v=pixel1">
   <link rel="stylesheet" href="ese/practice.css?v=20261220">
-  <link rel="stylesheet" href="orbit.css?v=express1">
+  <link rel="stylesheet" href="orbit.css?v=pixel1">
 </head>
 <body>
   <svg aria-hidden="true" width="0" height="0" style="position:absolute" xmlns="http://www.w3.org/2000/svg">
@@ -76,15 +76,20 @@
   <header class="topbar">
     <div class="wrap masthead">
       <a class="brand" href="#overview" aria-label="Fieldnote home">
-        <svg class="wings" viewBox="0 0 48 32" aria-hidden="true"><path d="M0 2h48l-4 7H4Zm8 10h34l-4 7H12Zm8 10h20l-4 7H20Z"/></svg>Fieldnote
+        <img class="mascot" src="assets/fieldnote.svg?v=pixel1" alt="">Fieldnote
       </a>
-      <nav class="primary-nav" aria-label="Main navigation">
-        <button class="nav-link active" data-page="overview"><svg class="icon" aria-hidden="true"><use href="#layout-grid"/></svg>Overview</button>
-        <button class="nav-link" data-page="syllabus" aria-label="Syllabus tracker"><svg class="icon" aria-hidden="true"><use href="#book-open"/></svg><span>Syllabus<span class="long-nav"> tracker</span></span></button>
-        <button class="nav-link" data-page="practice"><svg class="icon" aria-hidden="true"><use href="#file-text"/></svg>Practice</button>
-        <button class="nav-link" data-page="wheel" aria-label="Topic roulette"><svg class="icon" aria-hidden="true"><use href="#aperture"/></svg><span><span class="long-nav">Topic </span>roulette</span></button>
-        <button class="nav-link" data-page="calendar"><svg class="icon" aria-hidden="true"><use href="#calendar-days"/></svg>Calendar</button>
-      </nav>
+      <div class="side-body">
+        <div class="rail-caption">Workspace</div>
+        <nav class="primary-nav" aria-label="Main navigation">
+          <button class="nav-link" data-page="overview"><img src="assets/pixel-overview.png" alt="">Overview</button>
+          <button class="nav-link" data-page="syllabus"><img src="assets/pixel-syllabus.png" alt="">Syllabus</button>
+          <button class="nav-link" data-page="practice"><img src="assets/pixel-practice.png" alt="">Practice</button>
+          <button class="nav-link" data-page="wheel"><img src="assets/pixel-wheel.png" alt="">Roulette</button>
+          <button class="nav-link" data-page="calendar"><img src="assets/pixel-calendar.png" alt="">Calendar</button>
+        </nav>
+        <div class="rail-caption">My exams</div>
+        <nav class="side-exams" aria-label="Exam progress"></nav>
+      </div>
       <div class="toolbar">
         <button class="theme-toggle" id="theme-toggle" type="button" role="switch" aria-label="Dark mode" aria-checked="false">
           <svg class="icon sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.4 1.4m11.2 11.2L19 19M5 19l1.4-1.4M17.6 6.4L19 5"/></svg>
@@ -114,7 +119,7 @@
     </details>
   </dialog>
   <footer class="wrap app-footer">
-    <span class="motto">Small signals. <i>Steady progress.</i></span>
+    <span class="motto">Small signals. Steady progress.</span>
     <span class="edition">Engineering prep 2027 · <span id="total-topics"></span> topics</span>
     <span class="save-status"><svg class="icon" aria-hidden="true"><use href="#check-check"/></svg><span id="save-status-text">Saved in this browser</span></span>
   </footer>
@@ -161,6 +166,6 @@
   <script src="backend-config.js"></script>
   <script src="supabase/functions/fieldnote-reminders/rules.js?v=20261216"></script>
   <script src="ese/practice.js?v=ese-syllabus1"></script>
-  <script src="app.js?v=express1"></script>
+  <script src="app.js?v=pixel1"></script>
 </body>
 </html>

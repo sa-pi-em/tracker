@@ -355,7 +355,7 @@
   }
   async function initializeCloudSession() {
     if(!cloudConfigured()){setCloudStatus('Local only','');return;}
-    if(!cloudAuth?.access_token){setCloudStatus('Connect to sync','');return;}
+    if(!cloudAuth?.access_token){setCloudStatus('Sign in to sync','');return;}
     try{
       await validAccessToken();
       cloudUser=await cloudRequest('/auth/v1/user');
@@ -365,8 +365,8 @@
       setCloudStatus('Cloud connected','connected');
       await synchronizeCloud();
     }catch(error){
-      if(String(error.message).includes('linked to a different account')){cloudUser=null;cloudAuth=null;storeCloudAuth();setCloudStatus('Connect to sync','');}
-      else setCloudStatus(cloudUser?'Sync needs attention':'Connect to sync',cloudUser?'':'');
+      if(String(error.message).includes('linked to a different account')){cloudUser=null;cloudAuth=null;storeCloudAuth();setCloudStatus('Sign in to sync','');}
+      else setCloudStatus(cloudUser?'Sync needs attention':'Sign in to sync',cloudUser?'':'');
       if(activePage==='overview')toast(`Cloud sync needs attention: ${error.message}`);
     }
   }
@@ -404,7 +404,7 @@
     try{if(cloudAuth?.access_token&&cloudConfigured())await cloudRequest('/auth/v1/logout',{method:'POST'});}catch(_){}
     clearTimeout(cloudSyncTimer);
     cloudSaveVersion++;
-    cloudAuth=null;cloudUser=null;cloudSyncReadyUserId='';pendingCloudChoice=null;confirmingCloudReplace=false;storeCloudAuth();setCloudStatus(cloudConfigured()?'Connect to sync':'Local only','');
+    cloudAuth=null;cloudUser=null;cloudSyncReadyUserId='';pendingCloudChoice=null;confirmingCloudReplace=false;storeCloudAuth();setCloudStatus(cloudConfigured()?'Sign in to sync':'Local only','');
     if(activePage==='practice')render();
     updateCloudModal();setCloudMessage('Signed out. This browser copy remains saved locally.');
   }
@@ -491,53 +491,97 @@
     if(typeof value==='string')return `<strong>${value}</strong>`;
     return value.map((n,i)=>`<span class="unit"><b>${n}</b><small>${['Days','Hours','Min','Sec'][i]}</small></span>`).join('');
   }
+  const rail = document.querySelector('.side-exams');
+  const examName = id => id==='ese' ? 'UPSC ESE' : window.SYLLABI[id].short;
+  rail.innerHTML=examIds.map(id=>`
+    <button class="rail-course kind-${id}" data-rail="${id}">
+      <span>${esc(examName(id))}</span><b></b>
+      <span class="bar-track"><span class="bar-fill"></span></span>
+    </button>`).join('');
+  rail.addEventListener('click',event=>{
+    const item=event.target.closest('[data-rail]');
+    if(item)openCourse(item.dataset.rail);
+  });
+  function refreshExamRail(changed) {
+    for(const button of rail.children){
+      const id=button.dataset.rail;
+      if(changed && changed!==id)continue;
+      const pct=getStats(id).totalPct+'%';
+      button.querySelector('b').textContent=pct;
+      button.querySelector('.bar-fill').style.width=pct;
+      button.setAttribute('aria-label',`Open ${examName(id)} syllabus, ${pct} complete`);
+      button.setAttribute('aria-current',activePage==='syllabus' && activeCourse===id ? 'page' : 'false');
+    }
+  }
   function examCard(id) {
     const exam=EXAMS[id],course=window.SYLLABI[id],stats=getStats(id);
     const date=prettyDate(dateFromKey(exam.date),{weekday:'short',month:'short',day:'numeric',year:'numeric'});
     const next=exam.slots.find(slot=>slot.startsAt>Date.now());
     return `<article class="exam-card kind-${id}">
-      <div class="ticket-stub">
-        <div class="countdown-tag">${id==='ese'?'E&amp;T · Prelims':'Tentative'}</div>
-        <h3>${id==='ese'?'UPSC ESE':esc(course.short)}</h3>
-        <span class="ticket-art" aria-hidden="true"></span>
+      <div class="exam-cap">
+        <div>
+          <div class="countdown-tag">${id==='ese'?'E&amp;T · Prelims':'Tentative'}</div>
+          <h3>${esc(examName(id))}</h3>
+          <div class="date-row">
+            <a href="${exam.url}" target="_blank" rel="noopener" title="Official timetable" aria-label="${esc(course.short)} · ${date} · Official timetable"><time datetime="${exam.date}">${date}</time> ${icon('arrow-up-right')}</a>
+          </div>
+        </div>
+        <img src="assets/pixel-${id}.png" alt="">
       </div>
       <div class="exam-body">
-        <div class="date-row">
-          <time datetime="${exam.date}">${date}</time>
-          <a href="${exam.url}" target="_blank" rel="noopener" aria-label="Official ${esc(course.short)} timetable">Timetable ${icon('arrow-up-right')}</a>
-        </div>
         <div class="countdown-clock" role="timer" data-countdown="${id}">${clockMarkup(countdown(exam,Date.now()))}</div>
         <div class="exam-slots">${exam.slots.map(slot=>`<span data-slot="${slot.label}" class="${next===slot?'next':''}"><b>${slot.label}</b> ${slot.start}–${slot.end}</span>`).join('')}</div>
       </div>
       <button type="button" class="course-progress" data-open-course="${id}" aria-label="Open ${esc(course.short)} syllabus, ${stats.totalPct}% complete">
-        <span class="course-progress-top"><b>Syllabus</b><span class="course-total">${stats.totalPct}% ${icon('arrow-up-right')}</span></span>
-        <span class="topic-count">${stats.count} topics</span>
+        <span class="course-progress-top"><b>Syllabus <span>· ${stats.count} topics</span></b><span class="course-total">${stats.totalPct}% ${icon('arrow-right')}</span></span>
         ${levelBars(stats)}
       </button>
     </article>`;
   }
+  // A small surprise hidden in the desk illustration.
+  const deskNotes = [
+    'High hopes. Low noise.',
+    'You have potential. I checked the voltage.',
+    'One more topic? I’ll supervise.',
+    'Rest is part of the cycle.',
+    'Keep going. You’re on my wavelength.',
+    'You study. I’ll guard the keyboard.'
+  ];
+  let noteIndex=0, noteTimeout;
+  function petCat(){
+    const note=document.getElementById('cat-note');
+    clearTimeout(noteTimeout);
+    note.textContent=deskNotes[noteIndex++ % deskNotes.length];
+    note.hidden=false;
+    noteTimeout=setTimeout(()=>{note.hidden=true;},4200);
+  }
   function renderOverview() {
     content.innerHTML=`
       <div id="overview-reminders" aria-live="polite">${overviewNotices()}</div>
-      <div class="station">
-        <section class="poster">
-          <div id="today-label">${todayLabel()}</div>
-          <h1>Full steam<br><em>ahead.</em></h1>
-          <button class="btn" data-go="syllabus">Open syllabus ${icon('arrow-right')}</button>
-        </section>
-        <section class="countdown-section">
-          <div class="countdown-heading">
-            <h2>Exam countdowns</h2>
-            <span title="Indian Standard Time">${icon('clock-3')} All times in IST</span>
+      <section class="desk">
+        <button class="desk-cat" aria-label="Pet the sleeping cat" title="Pet the cat"><span aria-hidden="true">♥</span></button>
+        <span class="cat-note" id="cat-note" role="status" hidden></span>
+        <div class="desk-copy">
+          <div class="dateline">${icon('calendar-days')}<span id="today-label">${todayLabel()}</span></div>
+          <h1>Study desk<span aria-hidden="true" class="cursor"></span></h1>
+          <div class="desk-launch">
+            <button class="btn" data-go="syllabus">Open syllabus ${icon('arrow-right')}</button>
+            <button class="btn" data-mocks><span class="play-mark" aria-hidden="true"></span>Timed mocks</button>
           </div>
-          <div class="countdown-grid">${examIds.map(examCard).join('')}</div>
-          <p class="time-note">Counting down to each exam’s next start. Check your admit card for your GATE shift.</p>
-        </section>
-      </div>
-      <section class="quick-grid">
-        <button class="quick-card" data-go="practice"><span class="quick-icon">${icon('file-text')}</span><span><strong>Past papers</strong><span>Explore priorities and timed mocks.</span></span>${icon('arrow-up-right')}</button>
-        <button class="quick-card" data-go="wheel"><span class="quick-icon">${icon('aperture')}</span><span><strong>Topic roulette</strong><span>Spin to choose your next topic.</span></span>${icon('arrow-up-right')}</button>
-        <button class="quick-card" data-go="calendar"><span class="quick-icon">${icon('calendar-days')}</span><span><strong>Calendar</strong><span>See upcoming events and deadlines.</span></span>${icon('arrow-up-right')}</button>
+        </div>
+      </section>
+      <section class="countdown-section">
+        <div class="countdown-heading">
+          <h2><img src="assets/pixel-hourglass.png" alt="">Exam countdowns</h2>
+          <span title="Indian Standard Time">${icon('clock-3')} All times in IST</span>
+        </div>
+        <div class="countdown-grid">${examIds.map(examCard).join('')}</div>
+        <p class="time-note">Countdowns show the next start time. Check your admit card for your GATE shift.</p>
+      </section>
+      <section class="quick-grid" aria-label="Shortcuts">
+        <button class="quick-card" data-open-course="common"><img src="assets/pixel-common.png" alt=""><span><strong>Common topics</strong><span>Find overlaps across exams</span></span>${icon('arrow-up-right')}</button>
+        <button class="quick-card" data-go="wheel"><img src="assets/pixel-wheel.png" alt=""><span><strong>Topic roulette</strong><span>Spin for a study topic</span></span>${icon('arrow-up-right')}</button>
+        <button class="quick-card" data-go="calendar"><img src="assets/pixel-calendar.png" alt=""><span><strong>Calendar</strong><span>Events and reminders</span></span>${icon('arrow-up-right')}</button>
       </section>`;
   }
   function renderSummaryLevels(courseId, stats) {
@@ -698,7 +742,7 @@
   function renderWheel() {
     clearTimeout(spinTimeout);spinLocked=false;wheelRotation=0;
     const count=state.wheelTopics.length;
-    content.innerHTML=`<section class="page-head"><div><div class="eyebrow">Topic roulette · Pick a focus</div><h1>Take a spin.</h1><p>Choose topics from any of the three syllabi or add your own, then spin to pick one.</p></div></section>
+    content.innerHTML=`<section class="page-head"><div><div class="eyebrow">Pick a focus</div><h1>Topic roulette</h1><p>Choose topics from any of the three syllabi or add your own, then spin to pick one.</p></div></section>
       <section class="roulette-layout"><article class="panel wheel-panel"><div class="panel-heading" style="width:100%"><div><h2>Your topic wheel</h2><p>${count} ${count===1?'topic':'topics'} in the current pool</p></div>${icon("aperture")}</div><div class="wheel-frame"><span class="wheel-pointer"></span><canvas class="wheel" id="wheel-canvas" width="640" height="640" aria-label="Topic roulette wheel"></canvas><button class="wheel-center" type="button" aria-label="Spin the wheel" ${count<2?'disabled':''}>SPIN</button></div><div class="wheel-result" aria-live="polite" id="wheel-result"><small>YOUR NEXT FOCUS</small><strong>${count<2?'Add topics, then spin the wheel':'Spin the wheel to pick a topic'}</strong></div><button class="btn btn-primary spin-button" id="spin-wheel" ${count<2?'disabled':''}>${icon("rotate-cw")}Spin for a topic</button><p class="wheel-instructions">One result, one focused block. Spin again whenever you finish.</p></article>
       <article class="panel"><div class="panel-heading"><div><h2>Build the pool</h2><p>Mix custom topics with syllabus topics.</p></div></div><div class="topic-pool"><form class="pool-input-row" id="add-topic-form"><input class="input" id="new-wheel-topic" maxlength="70" placeholder="Type a topic to add…" aria-label="Custom topic"><button class="btn btn-secondary" type="submit">${icon("plus")}Add</button></form><div class="divider-label">OR PICK FROM YOUR SYLLABUS</div><div class="pool-select-row"><select class="select-control full" id="syllabus-topic-select"><option value="">Choose a topic…</option>${wheelOptions()}</select><button class="btn btn-secondary" id="add-syllabus-topic">Add topic</button></div><p class="pool-note">Your pool is saved automatically. Remove a chip with ×. Keep a few active topics in the wheel for a clearer spin.</p><div class="divider-label">IN THE WHEEL · ${count}</div><div class="pool-chip-list" id="wheel-chip-list">${wheelChips()}</div></div></article></section>`;
     drawWheel();
@@ -707,7 +751,7 @@
     if(!state.wheelTopics.length) return '<div class="empty-state" style="width:100%">Your wheel is empty. Add a topic above.</div>';
     return state.wheelTopics.map((t,i)=>`<span class="topic-chip">${esc(t)}<button type="button" data-remove-wheel="${i}" aria-label="Remove ${esc(t)}">×</button></span>`).join('');
   }
-  const wheelColors=['#be4325','#2b7372','#8c5218','#193a48','#9d4243','#206050','#aa472b','#476476','#955125','#155157','#ad402a','#387665'];
+  const wheelColors=['#8551c9','#ba455e','#276c68','#3a4898','#af5221','#814678','#1e6b99','#4b7351'];
   function drawWheel() {
     const canvas=document.getElementById('wheel-canvas'); if(!canvas)return;
     const ctx=canvas.getContext('2d'); const {width:w,height:h}=canvas; const cx=w/2,cy=h/2,r=w/2;
@@ -724,7 +768,7 @@
     }
     names.forEach((name,i)=>{
       const start=-Math.PI/2+i*arc, end=start+arc;
-      ctx.beginPath();ctx.moveTo(cx,cy);ctx.arc(cx,cy,r-4,start,end);ctx.closePath();ctx.fillStyle=wheelColors[i%wheelColors.length];ctx.fill();ctx.strokeStyle='#ffffff';ctx.lineWidth=3;ctx.stroke();
+      ctx.beginPath();ctx.moveTo(cx,cy);ctx.arc(cx,cy,r-4,start,end);ctx.closePath();ctx.fillStyle=wheelColors[i%wheelColors.length];ctx.fill();ctx.strokeStyle='#fff2c3';ctx.lineWidth=3;ctx.stroke();
       const mid=start+arc/2;ctx.save();ctx.translate(cx+Math.cos(mid)*r*.65,cy+Math.sin(mid)*r*.65);ctx.rotate(mid);ctx.fillStyle='#fffaf0';ctx.textAlign='center';ctx.textBaseline='middle';ctx.font=`600 ${Math.max(12,Math.min(20,210/n))}px Arial`;
       const maxLen=n>18?11:n>12?15:20;let label=String(name);if(label.length>maxLen)label=label.slice(0,maxLen-1)+'…';ctx.fillText(label,0,0,r*.58);ctx.restore();
     });
@@ -983,7 +1027,7 @@
         `<button class="calendar-event-delete" type="button" data-delete-calendar-event="${esc(event.id)}" aria-label="Delete ${esc(event.title)}">Remove</button>`}
       </div>`).join(''):'<p class="calendar-events-empty">No events on this date yet.</p>';
     content.innerHTML=`<section class="page-head"><div><div class="eyebrow">Calendar · Exams &amp; events</div>
-      <h1>Your calendar</h1><p>Select a date to see exam times or add an interview, deadline or other event.</p>
+      <h1>Event calendar</h1><p>Select a date to see exam times or add an interview, deadline or other event.</p>
       <button class="btn btn-secondary reminder-launch" data-reminders aria-haspopup="dialog">${icon('bell')}Reminders</button></div></section>
       <section class="panel upcoming-panel"><div class="panel-heading"><div><h2>Coming up</h2><p>Today and the next 7 days</p></div><span class="upcoming-count">${upcoming.length} ${upcoming.length===1?'EVENT':'EVENTS'}</span></div><div class="upcoming-event-list">${upcomingMarkup}</div></section>
       <section class="calendar-layout"><article class="panel calendar-panel">
@@ -1005,6 +1049,7 @@
       if(active)btn.setAttribute('aria-current','page');
       else btn.removeAttribute('aria-current');
     });
+    refreshExamRail();
     content.dataset.page=activePage;
     content.dataset.course=activeCourse;
     if(activePage==='practice')window.ESEPractice.open(content,cloudUser?.id || 'guest',toast);
@@ -1041,7 +1086,10 @@
     });
     const empty=document.getElementById('no-results');if(empty)empty.hidden=visible>0;
   }
-  function nav(page) { activePage=page;render();window.scrollTo(0,0); }
+  function nav(page) {
+    document.getElementById('toast').classList.remove('show');
+    activePage=page;render();window.scrollTo(0,0);
+  }
   function toast(message) {
     const el=document.getElementById('toast');el.replaceChildren(document.createTextNode(message));el.classList.add('show');clearTimeout(toastTimer);toastTimer=setTimeout(()=>el.classList.remove('show'),2600);
   }
@@ -1126,6 +1174,8 @@
   }
 
   content.addEventListener('click',e=>{
+    if(e.target.closest('.desk-cat')){petCat();return;}
+    if(e.target.closest('[data-mocks]')){window.ESEPractice.tab('mocks');nav('practice');return;}
     if(e.target.closest('[data-ese]')){window.ESEPractice.tab('priorities',activeCourse);nav('practice');return;}
     if(e.target.closest('[data-reminders]')){openReminders();return;}
     const notice=e.target.closest('[data-notice-day]');
@@ -1180,6 +1230,7 @@
           if(area.rows.some(row=>row.key===key)) card.querySelector('[data-map-progress]').textContent=matchProgress(area);
         }
       }else refreshProgressIndicators();
+      refreshExamRail(c.dataset.course);
     }
     if(e.target.id==='backup-file')importBackup(e.target.files?.[0]);
   });
