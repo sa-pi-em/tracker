@@ -24,6 +24,12 @@
         }
       }
       applyTheme(theme);
+      // Fetch only the chosen scene while the browser loads the tracker.
+      const scene = document.createElement('link');
+      scene.rel = 'preload';
+      scene.as = 'image';
+      scene.href = theme === 'dark' ? 'assets/midnight.webp' : 'assets/sunset.webp';
+      document.head.append(scene);
       document.addEventListener('DOMContentLoaded', () => {
         applyTheme(theme);
         document.getElementById('theme-toggle').addEventListener('click', () => {
@@ -43,7 +49,7 @@
   <link rel="preload" as="font" type="font/ttf" href="assets/jersey10.ttf" crossorigin>
   <link rel="stylesheet" href="styles.css?v=pixel1">
   <link rel="stylesheet" href="ese/practice.css?v=20261220">
-  <link rel="stylesheet" href="orbit.css?v=pixel1">
+  <link rel="stylesheet" href="orbit.css?v=pixel2">
 </head>
 <body>
   <svg aria-hidden="true" width="0" height="0" style="position:absolute" xmlns="http://www.w3.org/2000/svg">
