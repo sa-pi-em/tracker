@@ -56,6 +56,9 @@
 .ese-sheet>.ese-tools{font-size:14px;margin-bottom:10px}
 .ese-scan{overflow:auto;overflow-x:hidden;height:clamp(295px,calc(100dvh - 460px),810px);border:1px solid var(--line);border-radius:10px;background:white;overscroll-behavior:contain}
 .ese-scan img{display:block;max-width:none;width:100%;height:auto}
+.ese-scan.ese-gate-zoom{overflow-x:auto}
+.ese-gate-scan{overflow-anchor:none}
+.ese-gate-scan::after{content:"";display:block;height:var(--gate-scan-space,0px)}
 .ese-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(49px,1fr));gap:6px;position:relative}
 .ese-side .ese-grid{max-height:clamp(270px,calc(100dvh - 396px),810px);overflow:auto;margin-bottom:14px;padding:4px}
 .ese-grid button{position:relative;padding:5px 2px;min-height:40px}

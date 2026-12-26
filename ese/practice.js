@@ -59,8 +59,11 @@
     return {page:page+1,mid,right:y<0,y:Math.abs(y),otherColumn:y>0 && next<0,
       height:next && Math.sign(next)===Math.sign(y)?Math.abs(next)-Math.abs(y):0};
   }
+  function locateGate(p,q,locations){
+    return {page:p.pg[q-1],mid:1500,y:locations?.[p.id]?.[q-1] ?? 0};
+  }
   if(typeof module!=='undefined' && module.exports){
-    module.exports={comparison,ranked,grade,locate,lengthMs,scoringKey,solutionNumber};
+    module.exports={comparison,ranked,grade,locate,locateGate,lengthMs,scoringKey,solutionNumber};
     return;
   }
 
@@ -292,10 +295,13 @@
     window.scrollTo(0,0);
   }
   function showQuestion(){
-    const loc=gate()?{page:paper.pg[q-1],mid:1500,y:0}:locate(paper,q);
+    const isGate=gate();
+    const loc=isGate?locateGate(paper,q,window.GATE_LOCATIONS):locate(paper,q);
     const src='ese/'+paper.id+'/'+loc.page+'.webp';
     el('#ese-location').textContent='Q'+q+' of '+paper.tags.length+' · Page '+ (gate()?loc.page:loc.page+1);
     const img=el('.ese-scan img'),box=img.parentElement;
+    box.classList.toggle('ese-gate-scan',isGate);
+    box.classList.toggle('ese-gate-zoom',isGate && full);
     el('#ese-open').href=src;
     const column=el('[data-do="column"]');
     column.hidden=full || !loc.otherColumn;
@@ -313,8 +319,11 @@
       img.style.marginLeft=gate()?'0':100*(.5-ratio*(left+width/2)/1500)+'%';
       img.style.clipPath=full?'none':`inset(0 ${(1500-left-width)/15}% 0 ${left/15}%)`;
       const scale=img.clientWidth/1500;
+      const scrollTop=!isGate && (full||other)?0:Math.max(0,(loc.y-58)*scale);
+      const spaceBelow=Math.max(0,Math.ceil(scrollTop+box.clientHeight-img.clientHeight));
+      box.style.setProperty('--gate-scan-space',isGate && loc.y?spaceBelow+'px':'0px');
       box.scrollLeft=0;
-      box.scrollTop=full||other?0:Math.max(0,(loc.y-58)*scale);
+      box.scrollTop=scrollTop;
     }
     img.onload=position;
     img.onerror=()=>notify('Could not load the scan. Check your connection and retry.');
@@ -322,13 +331,14 @@
     else if(!img.naturalWidth)img.src=src;
     if(img.complete)position();
     el('[data-do="zoom"]').textContent=full?'Focus':'Full page';
-    if(gate()){
+    if(isGate){
       img.style.marginLeft='0';
       img.alt='GATE paper page '+loc.page;
       const item=paper.keys[q-1];
       const printed=paper.year<2022 && q>10?q-10:q;
       const last=paper.pg[q]||loc.page;
-      el('#ese-location').textContent=(q<=10?'GA':sub==='ge'?'EC':'DA')+' Q'+printed+' · '+item[0]+' · '+item[2]+' mark'+(item[2]>1?'s':'');
+      const paperQuestion=(q<=10?'GA':sub==='ge'?'EC':'DA')+' Q'+printed;
+      el('#ese-location').textContent='Q'+q+' of '+paper.tags.length+' · '+paperQuestion+' · '+item[0]+' · '+item[2]+' mark'+(item[2]>1?'s':'');
       el('[data-do="zoom"]').textContent=full?'Fit':'Zoom';
       if((paper.year===2020 && loc.page<18 || last>loc.page+1) && q<65)el('#ese-location').insertAdjacentHTML('beforeend',' <button class="text-link" data-do="continuation">Next page ↗</button>');
     }
@@ -346,9 +356,10 @@
     el('#ese-answered').textContent=attempt?`${answered(attempt)} answered · ${attempt.flags.length} flagged`:'Untimed · '+paper.tags.length+' questions';
     const item=paper.keys?.[q-1];
     const numeric=item?.[0]==='NAT';
+    const multiple=item?.[0]==='MSQ';
     const display=item?item[1].replaceAll('|',' or ').replaceAll(':',' to '):key?.[q-1];
     el('#ese-controls').innerHTML=`
-      ${exam && numeric?`<label>Numerical answer <input class="input" id="gate-num" maxlength="30" value="${actual}" placeholder="Enter a number"></label>${btn('clear','Clear')}`:exam?`<div class="ese-options">${['A','B','C','D'].map(a=>`<button data-do="answer" data-value="${a}" aria-label="Answer ${a}" aria-pressed="${actual.includes(a)}">${a}</button>`).join('')}${btn('clear','Clear')}</div>`:''}
+      ${exam && numeric?`<label>Numerical answer <input class="input" id="gate-num" maxlength="30" inputmode="decimal" value="${actual}" placeholder="Enter a number"></label>${btn('clear','Clear')}`:exam?`<div class="ese-options" role="group" aria-label="${multiple?'Select all correct answers':'Select one answer'}">${['A','B','C','D'].map(a=>`<button data-do="answer" data-value="${a}" aria-label="Answer ${a}" aria-pressed="${actual.includes(a)}">${a}</button>`).join('')}${btn('clear','Clear')}</div>${multiple?'<p class="ese-hint">Select all correct answers.</p>':''}`:''}
       ${review?`<p>Your answer <b>${actual||'Blank'}</b> · ${!key?'No reference key':key[q-1]==='-'?(ref?'Unscored':'Dropped'):'Key <b>'+display+'</b>'}${paper.ai?' · AI estimate <b>'+(paper.ai[q-1]==='-'?'Unscored':paper.ai[q-1])+'</b>':''}${flag?' · Flagged':''}</p>`:''}
       ${ref?`<p><a href="${ref.url}" target="_blank" rel="noopener">${ref.set?'MADE EASY Set '+ref.set:'GATEFORUM Online'} · Q${solutionNumber(ref,q)} ↗</a> · Unofficial</p>`:''}
       ${!exam?`<p>${data.topics[tag[0]][0]} · <b>${topicName(tag)}</b></p>`:''}
@@ -477,7 +488,8 @@
       root.innerHTML='<p role="status">Loading past papers…</p>';
       if(!loading)loading=Promise.all([
         loadIndex('ese/data.js?v=ese-syllabus1','ESE_DATA'),
-        loadIndex('ese/gate.js?v=1','GATE_DATA')
+        loadIndex('ese/gate.js?v=1','GATE_DATA'),
+        loadIndex('ese/gate-locations.js?v=1','GATE_LOCATIONS').catch(()=>null)
       ]);
       try{[data]=await loading;}catch{
         loading=null;
