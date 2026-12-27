@@ -489,7 +489,7 @@
       if(!loading)loading=Promise.all([
         loadIndex('ese/data.js?v=ese-syllabus1','ESE_DATA'),
         loadIndex('ese/gate.js?v=1','GATE_DATA'),
-        loadIndex('ese/gate-locations.js?v=1','GATE_LOCATIONS').catch(()=>null)
+        loadIndex('ese/gate-locations.js?v=2','GATE_LOCATIONS').catch(()=>null)
       ]);
       try{[data]=await loading;}catch{
         loading=null;
